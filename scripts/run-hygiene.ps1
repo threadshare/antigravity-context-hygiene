@@ -1,10 +1,17 @@
 # Windows launcher for Context Hygiene (supports prebuilt bin\hygiene.exe and automatic PLUGIN_DATA bootstrap).
 $ErrorActionPreference = "Stop"
-$Version = "1.0.0"
 $Repo = "threadshare/antigravity-context-hygiene"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = if ($env:PLUGIN_ROOT) { $env:PLUGIN_ROOT } else { Split-Path -Parent $ScriptDir }
+$Version = "1.0.1"
+$PluginJsonPath = Join-Path $RootDir "plugin.json"
+if (Test-Path $PluginJsonPath) {
+  try {
+    $ParsedVer = (Get-Content $PluginJsonPath -Raw | ConvertFrom-Json).version
+    if ($ParsedVer) { $Version = $ParsedVer }
+  } catch {}
+}
 $BundledExe = Join-Path $RootDir "bin\hygiene.exe"
 
 if (Test-Path $BundledExe) {

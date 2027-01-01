@@ -344,7 +344,7 @@ const openSections = new Set<string>(['rule:global-gemini']);
 let ruleTestOutput: CustomRuleTestResult | null = null;
 let draftRule: CustomAdvisorRule = defaultDraftRule();
 
-const app = new App({ name: 'Context Hygiene', version: '1.0.0' }, {});
+const app = new App({ name: 'Context Hygiene', version: '1.0.1' }, {});
 const t = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 
 function resolveEffectiveLang(cfgLocale?: string): Lang {
