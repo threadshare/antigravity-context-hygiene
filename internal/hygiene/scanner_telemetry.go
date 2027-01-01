@@ -170,31 +170,45 @@ func CollectTelemetry(paths EnvPaths, selectedSessionID string) TelemetrySummary
 	defer cancel()
 
 	type convMeta struct {
-		id        string
-		title     string
-		workspace string
-		lastTs    int64
-		isSub     bool
-		running   bool
+		id         string
+		title      string
+		workspace  string
+		appDataDir string
+		lastTs     int64
+		isSub      bool
+		running    bool
 	}
 	var recentConvs []convMeta
+	convAppDir := make(map[string]string)
 	wsAgg := make(map[string]*WorkspaceInfo)
 
 	if db, err := openReadOnlySQLite(ctx, paths.ConvSummariesDB, 250); err == nil {
-		rows, qerr := db.QueryContext(ctx, `SELECT conversation_id, title, workspace_uris, last_modified_time, parent_conversation_id, not_fully_idle
+		hasAppDataDir := true
+		rows, qerr := db.QueryContext(ctx, `SELECT conversation_id, title, workspace_uris, last_modified_time, parent_conversation_id, not_fully_idle, app_data_dir
 			FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 220`)
+		if qerr != nil {
+			hasAppDataDir = false
+			rows, qerr = db.QueryContext(ctx, `SELECT conversation_id, title, workspace_uris, last_modified_time, parent_conversation_id, not_fully_idle
+				FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 220`)
+		}
 		if qerr == nil {
 			for rows.Next() {
-				var cid, title, wsRaw, lastMod, parentID string
+				var cid, title, wsRaw, lastMod, parentID, appDir string
 				var notIdle any
-				if rows.Scan(&cid, &title, &wsRaw, &lastMod, &parentID, &notIdle) != nil {
+				var serr error
+				if hasAppDataDir {
+					serr = rows.Scan(&cid, &title, &wsRaw, &lastMod, &parentID, &notIdle, &appDir)
+				} else {
+					serr = rows.Scan(&cid, &title, &wsRaw, &lastMod, &parentID, &notIdle)
+				}
+				if serr != nil {
 					continue
 				}
 				ts := parseFlexibleTime(lastMod)
 				wsPaths := parseWorkspaceURIList(wsRaw)
 				primaryWS := ""
 				for _, wp := range wsPaths {
-					if strings.Contains(wp, "/.gemini/antigravity/brain/") {
+					if strings.Contains(wp, "/.gemini/antigravity/brain/") || strings.Contains(wp, "/.gemini/antigravity-cli/brain/") {
 						continue
 					}
 					if fi, err := os.Stat(wp); err == nil && fi.IsDir() {
@@ -222,13 +236,18 @@ func CollectTelemetry(paths EnvPaths, selectedSessionID string) TelemetrySummary
 				if isRunning && (now-ts) < 900 {
 					out.ActiveRunningCount++
 				}
+				appDir = strings.TrimSpace(appDir)
+				if appDir != "" {
+					convAppDir[cid] = appDir
+				}
 				recentConvs = append(recentConvs, convMeta{
-					id:        cid,
-					title:     title,
-					workspace: primaryWS,
-					lastTs:    ts,
-					isSub:     parentID != "",
-					running:   isRunning && (now-ts) < 900,
+					id:         cid,
+					title:      title,
+					workspace:  primaryWS,
+					appDataDir: appDir,
+					lastTs:     ts,
+					isSub:      parentID != "",
+					running:    isRunning && (now-ts) < 900,
 				})
 			}
 			rows.Close()
@@ -280,7 +299,10 @@ func CollectTelemetry(paths EnvPaths, selectedSessionID string) TelemetrySummary
 		if c.lastTs > 0 && c.lastTs < cutoff30d {
 			continue
 		}
-		trPath := filepath.Join(paths.BrainDir, c.id, ".system_generated", "logs", "transcript.jsonl")
+		trPath, _ := findConversationAssetPaths(paths, c.id, c.appDataDir)
+		if trPath == "" {
+			continue
+		}
 		fi, err := os.Stat(trPath)
 		if err != nil || fi.IsDir() {
 			continue
@@ -379,12 +401,11 @@ func CollectTelemetry(paths EnvPaths, selectedSessionID string) TelemetrySummary
 		targetConv = out.RecentSessions[0].ConversationID
 	}
 	if targetConv != "" {
-		trPath := filepath.Join(paths.BrainDir, targetConv, ".system_generated", "logs", "transcript.jsonl")
+		trPath, convDB := findConversationAssetPaths(paths, targetConv, convAppDir[targetConv])
 		turn1 := extractFirstTurnFromTranscript(trPath)
 		out.LatestTurn1Tokens = turn1
 		// Only open heavy per-conversation .db when explicitly inspecting a session snapshot or if transcript lacked Turn-1 tokens
-		if selectedSessionID != "" || turn1 == 0 {
-			convDB := filepath.Join(paths.ConversationsDir, targetConv+".db")
+		if (selectedSessionID != "" || turn1 == 0) && convDB != "" {
 			sqlTurn1, loadedKeys, promptTags := inspectConversationSQLite(convDB)
 			if out.LatestTurn1Tokens == 0 {
 				out.LatestTurn1Tokens = sqlTurn1
@@ -397,6 +418,64 @@ func CollectTelemetry(paths EnvPaths, selectedSessionID string) TelemetrySummary
 	}
 
 	return out
+}
+
+func surfaceDataRoots(paths EnvPaths, appDataDir string) []string {
+	var roots []string
+	addRoot := func(dir string) {
+		if dir == "" {
+			return
+		}
+		clean := filepath.Clean(dir)
+		for _, r := range roots {
+			if r == clean {
+				return
+			}
+		}
+		roots = append(roots, clean)
+	}
+
+	dir := strings.TrimSpace(appDataDir)
+	if dir != "" && !strings.ContainsAny(dir, `/\`) && dir != "." && dir != ".." && paths.GeminiDir != "" {
+		if dir == "antigravity" && paths.AntigravityDir != "" {
+			addRoot(paths.AntigravityDir)
+		} else {
+			addRoot(filepath.Join(paths.GeminiDir, dir))
+		}
+	}
+	if paths.AntigravityDir != "" {
+		addRoot(paths.AntigravityDir)
+	}
+	if paths.GeminiDir != "" {
+		for _, sub := range []string{"antigravity", "antigravity-cli", "antigravity-ide"} {
+			addRoot(filepath.Join(paths.GeminiDir, sub))
+		}
+	}
+	return roots
+}
+
+func findConversationAssetPaths(paths EnvPaths, convID, appDataDir string) (transcriptPath, convDBPath string) {
+	if convID == "" || strings.ContainsAny(convID, `/\`) || strings.Contains(convID, "..") {
+		return "", ""
+	}
+	for _, root := range surfaceDataRoots(paths, appDataDir) {
+		if transcriptPath == "" {
+			cand := filepath.Join(root, "brain", convID, ".system_generated", "logs", "transcript.jsonl")
+			if fi, err := os.Stat(cand); err == nil && !fi.IsDir() {
+				transcriptPath = cand
+			}
+		}
+		if convDBPath == "" {
+			cand := filepath.Join(root, "conversations", convID+".db")
+			if fi, err := os.Stat(cand); err == nil && !fi.IsDir() {
+				convDBPath = cand
+			}
+		}
+		if transcriptPath != "" && convDBPath != "" {
+			break
+		}
+	}
+	return transcriptPath, convDBPath
 }
 
 func extractFirstTurnFromTranscript(path string) int {

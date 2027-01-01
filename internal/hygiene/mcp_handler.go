@@ -119,6 +119,12 @@ func (h *MCPHandler) toolDefinitions() []any {
 	appOnly := map[string]any{
 		"ui": map[string]any{"visibility": []string{"app"}},
 	}
+	readOnlyAnnotations := map[string]any{
+		"readOnlyHint":    true,
+		"destructiveHint": false,
+		"idempotentHint":  true,
+		"openWorldHint":   false,
+	}
 	emptyObjSchema := map[string]any{
 		"type":       "object",
 		"properties": map[string]any{},
@@ -131,6 +137,7 @@ func (h *MCPHandler) toolDefinitions() []any {
 			"title":       "Context Hygiene",
 			"description": "Open Context Hygiene to inspect always-on system prompt overhead (skills, MCP servers, rules, memory), review actionable optimization recommendations, and scope or archive temporary items.",
 			"inputSchema": emptyObjSchema,
+			"annotations": readOnlyAnnotations,
 			"_meta": map[string]any{
 				"ui": map[string]any{
 					"resourceUri": AppResourceURI,
@@ -145,16 +152,16 @@ func (h *MCPHandler) toolDefinitions() []any {
 			},
 		},
 		// All management & inspection endpoints are 100% hidden from the LLM (visibility: ["app"])
-		map[string]any{"name": "app_get_snapshot", "description": "Load full context snapshot", "inputSchema": emptyObjSchema, "_meta": appOnly},
-		map[string]any{"name": "app_inspect_item", "description": "Inspect raw injected text and schemas of an asset", "inputSchema": emptyObjSchema, "_meta": appOnly},
-		map[string]any{"name": "app_search_prompt", "description": "Search across active rules, skills, and MCP schemas", "inputSchema": emptyObjSchema, "_meta": appOnly},
+		map[string]any{"name": "app_get_snapshot", "description": "Load full context snapshot", "inputSchema": emptyObjSchema, "annotations": readOnlyAnnotations, "_meta": appOnly},
+		map[string]any{"name": "app_inspect_item", "description": "Inspect raw injected text and schemas of an asset", "inputSchema": emptyObjSchema, "annotations": readOnlyAnnotations, "_meta": appOnly},
+		map[string]any{"name": "app_search_prompt", "description": "Search across active rules, skills, and MCP schemas", "inputSchema": emptyObjSchema, "annotations": readOnlyAnnotations, "_meta": appOnly},
 		map[string]any{"name": "app_execute_action", "description": "Execute archive, restore, workspace scope, plugin bundle, or orphan cleanup", "inputSchema": emptyObjSchema, "_meta": appOnly},
 		map[string]any{"name": "app_set_allowlist", "description": "Add or remove items from baseline allowlist", "inputSchema": emptyObjSchema, "_meta": appOnly},
 		map[string]any{"name": "app_snooze_rec", "description": "Snooze a recommendation for N days", "inputSchema": emptyObjSchema, "_meta": appOnly},
 		map[string]any{"name": "app_update_rule", "description": "Toggle built-in rule or update rule option", "inputSchema": emptyObjSchema, "_meta": appOnly},
 		map[string]any{"name": "app_save_custom_rule", "description": "Save declarative custom advisor rule", "inputSchema": emptyObjSchema, "_meta": appOnly},
 		map[string]any{"name": "app_delete_custom_rule", "description": "Delete declarative custom advisor rule", "inputSchema": emptyObjSchema, "_meta": appOnly},
-		map[string]any{"name": "app_test_custom_rule", "description": "Evaluate draft custom rule against current assets", "inputSchema": emptyObjSchema, "_meta": appOnly},
+		map[string]any{"name": "app_test_custom_rule", "description": "Evaluate draft custom rule against current assets", "inputSchema": emptyObjSchema, "annotations": readOnlyAnnotations, "_meta": appOnly},
 		map[string]any{"name": "app_manage_profile", "description": "Apply, save, or delete a context profile", "inputSchema": emptyObjSchema, "_meta": appOnly},
 		map[string]any{"name": "app_policy_or_undo", "description": "Update session notice policy or undo transaction", "inputSchema": emptyObjSchema, "_meta": appOnly},
 	}

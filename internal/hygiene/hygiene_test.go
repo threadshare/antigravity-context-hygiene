@@ -1,6 +1,7 @@
 package hygiene
 
 import (
+	"database/sql"
 	"encoding/json"
 	"go/parser"
 	"go/token"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 )
 
@@ -356,5 +358,67 @@ func TestCustomRuleAndSessionStartZeroTokenHook(t *testing.T) {
 	zhJSON, _ := json.Marshal(zhOut)
 	if !strings.Contains(string(zhJSON), "临时扩展") {
 		t.Fatalf("expected Chinese 0-token SessionStart notice when Locale=zh, got: %s", string(zhJSON))
+	}
+}
+
+// 7. Multi-surface app_data_dir telemetry (antigravity-cli) + MCP v2.43 read-only tool annotations.
+func TestMultiSurfaceAppDataDirTelemetryAndMCPAnnotations(t *testing.T) {
+	paths, _ := setupTestEnv(t)
+
+	if err := os.MkdirAll(filepath.Dir(paths.ConvSummariesDB), 0o755); err != nil {
+		t.Fatalf("mkdir summaries dir: %v", err)
+	}
+	db, err := sql.Open("sqlite", FormatSQLiteURI(paths.ConvSummariesDB, false, 1000, false))
+	if err != nil {
+		t.Fatalf("open summaries db: %v", err)
+	}
+	defer db.Close()
+
+	_, err = db.Exec(`CREATE TABLE conversation_summaries (
+		conversation_id TEXT PRIMARY KEY,
+		title TEXT NOT NULL DEFAULT '',
+		workspace_uris TEXT NOT NULL DEFAULT '',
+		last_modified_time TEXT NOT NULL,
+		parent_conversation_id TEXT NOT NULL DEFAULT '',
+		not_fully_idle INTEGER NOT NULL DEFAULT 0,
+		app_data_dir TEXT NOT NULL DEFAULT ''
+	)`)
+	if err != nil {
+		t.Fatalf("create table: %v", err)
+	}
+	cid := "cli-session-2431"
+	nowRFC := time.Now().UTC().Format(time.RFC3339Nano)
+	_, err = db.Exec(`INSERT INTO conversation_summaries(conversation_id, title, workspace_uris, last_modified_time, parent_conversation_id, not_fully_idle, app_data_dir)
+		VALUES(?, 'CLI Audit', '', ?, '', 0, 'antigravity-cli')`, cid, nowRFC)
+	if err != nil {
+		t.Fatalf("insert summary: %v", err)
+	}
+	_ = db.Close()
+
+	cliLogDir := filepath.Join(paths.GeminiDir, "antigravity-cli", "brain", cid, ".system_generated", "logs")
+	if err := os.MkdirAll(cliLogDir, 0o755); err != nil {
+		t.Fatalf("mkdir cli log dir: %v", err)
+	}
+	trLine := `{"step_index":2,"type":"PLANNER_RESPONSE","model":"gemini-4-neon-high","input_tokens":14793,"cache_read_tokens":0,"tool_calls":[{"name":"read_file","args":{"Path":"/Users/test/.agents/skills/cli-skill/SKILL.md"}}]}` + "\n"
+	if err := os.WriteFile(filepath.Join(cliLogDir, "transcript.jsonl"), []byte(trLine), 0o644); err != nil {
+		t.Fatalf("write cli transcript: %v", err)
+	}
+
+	tel := CollectTelemetry(paths, "")
+	if tel.LatestTurn1Tokens != 14793 {
+		t.Fatalf("expected Turn-1 tokens 14793 from antigravity-cli app_data_dir, got %d", tel.LatestTurn1Tokens)
+	}
+	if st := tel.UsageBySkill["cli-skill"]; st.Uses14d != 1 {
+		t.Fatalf("expected cli-skill Uses14d=1 from antigravity-cli transcript, got %+v", st)
+	}
+
+	handler := NewMCPHandler(paths, "<html></html>")
+	res, rpcErr := handler.HandleMethod("tools/list", nil)
+	if rpcErr != nil {
+		t.Fatalf("tools/list error: %+v", rpcErr)
+	}
+	raw, _ := json.Marshal(res)
+	if !strings.Contains(string(raw), `"readOnlyHint":true`) || !strings.Contains(string(raw), `"destructiveHint":false`) {
+		t.Fatalf("expected readOnlyHint/destructiveHint annotations on open_context_hygiene, got: %s", string(raw))
 	}
 }
