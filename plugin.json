@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "context-hygiene",
+  "displayName": "Context Hygiene",
+  "version": "1.0.0",
+  "description": "Startup context radar & 1-click slimming UI: spots idle skills, heavy MCP tools, and bloated rules weighing down new chats — combine, project-scope, or auto-sleep safely with 1-click Undo.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Open Context Hygiene to run a startup radar scan and clean up unused extensions",
+    "Inspect what system rules, skills, and MCP tools are currently loaded into my AI context",
+    "Scope project-specific skills to their workspace and preview how much startup context I can save"
+  ],
+  "author": {
+    "name": "threadshare",
+    "url": "https://github.com/threadshare"
+  },
+  "homepage": "https://github.com/threadshare/antigravity-context-hygiene",
+  "repository": "https://github.com/threadshare/antigravity-context-hygiene",
+  "license": "MIT",
+  "keywords": [
+    "context-hygiene",
+    "system-prompt",
+    "token-optimization",
+    "skills",
+    "mcp",
+    "workspace-scoping",
+    "mcp-app"
+  ]
+}

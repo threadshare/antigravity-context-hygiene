@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "hygiene": {
+      "command": "sh",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/run-hygiene.sh",
+        "mcp",
+        "--data-dir=${PLUGIN_DATA}"
+      ]
+    }
+  }
+}

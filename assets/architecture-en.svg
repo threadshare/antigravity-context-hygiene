@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420">
+  <defs>
+    <linearGradient id="ch_arch_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <marker id="ch_arch_arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="956" height="416" rx="14" fill="url(#ch_arch_bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Left Column: Extensible Advisor Engine & Lossless Mutator -->
+  <rect x="24" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">1. Seven Built-In Rules + Reversible Operations</text>
+  <text x="44" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">Plain-language diagnosis up front; zero destructive file deletes</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">
+    <rect x="44" y="94" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="115" fill="#E2E8F0" font-weight="700">Suite Bundling &amp; Project-Only Scoping</text>
+    <text x="58" y="133" fill="#94A3B8">prefix_cluster_bundle · workspace .agents/skills.json</text>
+
+    <rect x="44" y="154" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="175" fill="#E2E8F0" font-weight="700">Idle Skills &amp; Heavy MCP Lossless Sleep</text>
+    <text x="58" y="193" fill="#94A3B8">0600 state.db mcp_registry + SHA-256 key sync</text>
+
+    <rect x="44" y="214" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="235" fill="#E2E8F0" font-weight="700">Rules Capacity Guard &amp; Raw Prompt Finder</text>
+    <text x="58" y="253" fill="#94A3B8">20k tok / 24 KB cap check + keyword source search</text>
+
+    <rect x="44" y="274" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="295" fill="#E2E8F0" font-weight="700">Work Modes (Profiles) &amp; LIFO Transaction Undo</text>
+    <text x="58" y="313" fill="#94A3B8">tx_journal pre-image backups · 1-click full rollback</text>
+
+    <rect x="44" y="334" width="406" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-dasharray="4 3"/>
+    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="700">+ Custom Rule Builder &amp; rules.d/*.json Extensions</text>
+  </g>
+
+  <!-- Right Column: Performance & Zero-Leak Lifecycle -->
+  <rect x="490" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">2. Zero-Lag Cache &amp; Zero-Leak Pure-Go Engine</text>
+  <text x="510" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">0.00 ms chat turn overhead · AST-enforced 0 os/exec</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">
+    <rect x="510" y="96" width="406" height="62" rx="8" fill="#0F172A" stroke="#22C55E"/>
+    <text x="526" y="119" fill="#4ADE80" font-weight="700">0 Hot-Path Hooks · L0 Startup Fingerprint (~2.5 ms)</text>
+    <text x="526" y="138" fill="#94A3B8">PreInvocation/PreToolUse untouched · stat-only L0</text>
+
+    <line x1="713" y1="158" x2="713" y2="173" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_arrow)"/>
+
+    <rect x="510" y="176" width="406" height="62" rx="8" fill="#0F172A" stroke="#38BDF8"/>
+    <text x="526" y="199" fill="#38BDF8" font-weight="700">L1 Asset Mtime Index + L2 Usage Rollup (~4.5 ms)</text>
+    <text x="526" y="218" fill="#94A3B8">Incremental transcript read_file &amp; Turn-1 telemetry</text>
+
+    <line x1="713" y1="238" x2="713" y2="253" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_arrow)"/>
+
+    <rect x="510" y="256" width="406" height="62" rx="8" fill="#0F172A" stroke="#A78BFA"/>
+    <text x="526" y="279" fill="#C4B5FD" font-weight="700">0 Prompt-Token Notices &amp; Hidden App RPCs</text>
+    <text x="526" y="298" fill="#94A3B8">user_markdown (0 LLM tok) + 12 visibility:["app"] RPCs</text>
+
+    <line x1="713" y1="318" x2="713" y2="333" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_arrow)"/>
+
+    <rect x="510" y="336" width="406" height="46" rx="8" fill="#0F172A" stroke="#F59E0B"/>
+    <text x="526" y="363" fill="#FBBF24" font-weight="700">Static Pure-Go Binary (CGO_ENABLED=0 + Parent Watchdog)</text>
+  </g>
+</svg>

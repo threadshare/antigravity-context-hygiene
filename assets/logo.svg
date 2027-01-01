@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="ch_logo_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="ch_logo_accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="ch_logo_beam" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer frame: 30..226 with stroke 8 => visual bounds 26..230 (>=10.1% margin on all 4 sides) -->
+  <rect x="30" y="30" width="196" height="196" rx="44" fill="url(#ch_logo_bg)" stroke="url(#ch_logo_accent)" stroke-width="8"/>
+  <!-- Radar rings -->
+  <circle cx="128" cy="128" r="68" fill="#0B1120" stroke="#334155" stroke-width="3.5"/>
+  <circle cx="128" cy="128" r="46" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="5 5"/>
+  <!-- Radar sweep wedge -->
+  <path d="M128 128 L128 60 A68 68 0 0 1 187 94 Z" fill="url(#ch_logo_beam)"/>
+  <line x1="128" y1="128" x2="128" y2="60" stroke="#10B981" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Isometric clean context cube in center -->
+  <path d="M128 92 L160 109 V145 L128 162 L96 145 V109 Z" fill="#0F172A" stroke="url(#ch_logo_accent)" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M98 110 L128 127 L158 110 M128 127 V160" fill="none" stroke="url(#ch_logo_accent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Clean beacon dot -->
+  <circle cx="182" cy="76" r="11" fill="#10B981" stroke="#0F172A" stroke-width="4"/>
+</svg>

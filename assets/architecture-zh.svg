@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420">
+  <defs>
+    <linearGradient id="ch_arch_zh_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <marker id="ch_arch_zh_arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="956" height="416" rx="14" fill="url(#ch_arch_zh_bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Left Column -->
+  <rect x="24" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">1. 七大智能诊断规则与无损可逆操作引擎</text>
+  <text x="44" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12">默认展示通俗人话结论；不删原文件，支持按步无损撤回</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, 'PingFang SC', monospace" font-size="11.5">
+    <rect x="44" y="94" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="115" fill="#E2E8F0" font-weight="700">同系列合并总开关 &amp; 单项目专用限定</text>
+    <text x="58" y="133" fill="#94A3B8">prefix_cluster_bundle · 原生 .agents/skills.json 绑定</text>
+
+    <rect x="44" y="154" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="175" fill="#E2E8F0" font-weight="700">闲置技能与重型 MCP 外部服务无损休眠</text>
+    <text x="58" y="193" fill="#94A3B8">0600 权限 state.db 保存密钥 + SHA-256 外部改密同步</text>
+
+    <rect x="44" y="214" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="235" fill="#E2E8F0" font-weight="700">个人规则容量水位保护 &amp; 后台文字关键词反查</text>
+    <text x="58" y="253" fill="#94A3B8">20,000 tok / 24 KB 截断预警 + 一键定位注入源文件</text>
+
+    <rect x="44" y="274" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="295" fill="#E2E8F0" font-weight="700">多工作模式切换 (Profiles) &amp; LIFO 事务日志撤回</text>
+    <text x="58" y="313" fill="#94A3B8">tx_journal 完整前镜像备份 · 随时一键原路恢复</text>
+
+    <rect x="44" y="334" width="406" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-dasharray="4 3"/>
+    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="700">+ 自定义规则生成器 (实时试算) &amp; rules.d/*.json 扩展</text>
+  </g>
+
+  <!-- Right Column -->
+  <rect x="490" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">2. 三级高速缓存与纯 Go 零进程泄露底座</text>
+  <text x="510" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12">对话推理热路径 0.00 ms 零拦截 · AST 强制校验 0 os/exec</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, 'PingFang SC', monospace" font-size="11.5">
+    <rect x="510" y="96" width="406" height="62" rx="8" fill="#0F172A" stroke="#22C55E"/>
+    <text x="526" y="119" fill="#4ADE80" font-weight="700">0 热路径 Hook · L0 目录指纹极速短路 (~2.5 ms)</text>
+    <text x="526" y="138" fill="#94A3B8">绝不挂载 PreInvocation/PreToolUse · 纯 stat 秒过</text>
+
+    <line x1="713" y1="158" x2="713" y2="173" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
+
+    <rect x="510" y="176" width="406" height="62" rx="8" fill="#0F172A" stroke="#38BDF8"/>
+    <text x="526" y="199" fill="#38BDF8" font-weight="700">L1 清单增量索引 + L2 真实调用率归档 (~4.5 ms)</text>
+    <text x="526" y="218" fill="#94A3B8">精准统计 SKILL.md 实际读取次数与首轮真实上下文开销</text>
+
+    <line x1="713" y1="238" x2="713" y2="253" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
+
+    <rect x="510" y="256" width="406" height="62" rx="8" fill="#0F172A" stroke="#A78BFA"/>
+    <text x="526" y="279" fill="#C4B5FD" font-weight="700">提醒卡 0 Token 消耗 &amp; 面板内部接口对模型全隐藏</text>
+    <text x="526" y="298" fill="#94A3B8">user_markdown 零上下文污染 + 12 个 visibility:["app"]</text>
+
+    <line x1="713" y1="318" x2="713" y2="333" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
+
+    <rect x="510" y="336" width="406" height="46" rx="8" fill="#0F172A" stroke="#F59E0B"/>
+    <text x="526" y="363" fill="#FBBF24" font-weight="700">纯 Go 静态单二进制 (CGO_ENABLED=0 + 跨平台父进程看门狗)</text>
+  </g>
+</svg>
