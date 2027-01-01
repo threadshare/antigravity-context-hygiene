@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/安全保障-无损收起%20%26%20一键撤回-16A34A" alt="无损可逆"/>
   <img src="https://img.shields.io/badge/多语言-自动跟随客户端%20(中文%20%2F%20EN)-6366F1" alt="中英双语自动切换"/>
   <img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="MIT License"/>
+  <a href="https://www.tensorblock.co/mcp/servers/github-threadshare-antigravity-context-hygiene-734daa58"><img src="https://mcp-index.tensorblock.co/v1/servers/github-threadshare-antigravity-context-hygiene-734daa58/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
 ---
