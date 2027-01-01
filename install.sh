@@ -103,9 +103,10 @@ install_from_source() {
   echo "[2/4] Compiling static native hygiene binary (atomic swap against ETXTBSY)..."
   mkdir -p "${DEST_DIR}/bin" "${DEST_DIR}/scripts" "${DEST_DIR}/assets" "${DEST_DIR}/skills/context-hygiene" "${DEST_DIR}/rules.d"
   TMP_BIN="${DEST_DIR}/bin/.hygiene.tmp.$$"
+  SEMVER="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SRC_DIR}/plugin.json" | head -n 1)"
   (
     cd "${SRC_DIR}"
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "${TMP_BIN}" ./cmd/hygiene
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/threadshare/antigravity-context-hygiene/internal/hygiene.Version=${SEMVER:-1.0.1}" -o "${TMP_BIN}" ./cmd/hygiene
   )
   chmod +x "${TMP_BIN}"
   mv -f "${TMP_BIN}" "${DEST_DIR}/bin/hygiene"

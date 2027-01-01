@@ -1,7 +1,7 @@
 package hygiene
 
-// Version is set at compile time via -ldflags or defaults to 1.0.0.
-var Version = "1.0.0"
+// Version is set at compile time via -ldflags or defaults to 1.0.1.
+var Version = "1.0.1"
 
 type AssetKind string
 

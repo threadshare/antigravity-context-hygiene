@@ -108,7 +108,8 @@ if ($Mode -eq "source") {
     Write-Host "[2/4] Compiling static Windows hygiene.exe (safe in-place rename upgrade)..."
     New-Item -ItemType Directory -Force -Path (Join-Path $Dest "bin"), (Join-Path $Dest "scripts"), (Join-Path $Dest "assets"), (Join-Path $Dest "skills\context-hygiene"), (Join-Path $Dest "rules.d") | Out-Null
     Prepare-WindowsBinarySwap $Dest
-    & go build -trimpath -ldflags="-s -w" -o (Join-Path $Dest "bin\hygiene.exe") ./cmd/hygiene
+    $SemVer = (Get-Content (Join-Path $SrcDir "plugin.json") -Raw | ConvertFrom-Json).version
+    & go build -trimpath -ldflags="-s -w -X github.com/threadshare/antigravity-context-hygiene/internal/hygiene.Version=$SemVer" -o (Join-Path $Dest "bin\hygiene.exe") ./cmd/hygiene
     if ($LASTEXITCODE -ne 0) { throw "go build failed" }
   } finally {
     Pop-Location
