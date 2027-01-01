@@ -1,111 +1,157 @@
-<p align="center">
-  <img src="./assets/logo.png" alt="Context Hygiene Logo" width="92" height="92" />
-</p>
+<div align="center">
 
-<h1 align="center">Context Hygiene</h1>
+<img src="./assets/logo.png" width="84" alt="Context Hygiene Logo" />
 
-<p align="center">
-  <b>See and clean up the hidden startup context weighing down every new AI chat in Google Antigravity — 1-click cleanup, project-only scoping, and reversible auto-sleep without deleting a single file.</b>
-</p>
+# Context Hygiene for Google Antigravity
 
-<p align="center">
-  <b>English</b> · <a href="./README.zh-CN.md">简体中文</a>
-</p>
+**Stop Invisible Startup Context Bloat — See What Loads Into Every New Chat, Slim Down in 1 Click, and Recall Sleeping Skills On Demand**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Antigravity-Startup%20Context%20Radar%20%2B%20UI-2563EB" alt="Antigravity Native Plugin"/>
-  <img src="https://img.shields.io/badge/Turn%20Latency-0.00%20ms%20(Zero%20Hot--Path%20Hooks)-0EA5E9" alt="Zero Turn Overhead"/>
-  <img src="https://img.shields.io/badge/Safety-Lossless%20Undo%20%26%200600%20Secrets-16A34A" alt="Lossless Undo"/>
-  <img src="https://img.shields.io/badge/i18n-Auto%20Host%20Locale%20(EN%20%2F%20中文)-6366F1" alt="Automatic Host Locale"/>
-  <img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="MIT License"/>
-</p>
+[![Version](https://img.shields.io/badge/version-1.1.0-2563eb.svg)](https://github.com/threadshare/antigravity-context-hygiene/releases)
+[![Antigravity Plugin](https://img.shields.io/badge/Google_Antigravity-Strict_Validated-38bdf8.svg)](./plugin.json)
+[![Zero Leak](https://img.shields.io/badge/process_leak-0_os%2Fexec_subprocesses-10b981.svg)](#3-under-the-hood-performance--zero-loss-architecture)
+[![Platform](https://img.shields.io/badge/platform-macOS_%7C_Linux_%7C_Windows-475569.svg)](./install.sh)
+[![License](https://img.shields.io/badge/license-MIT-059669.svg)](./LICENSE)
+
+**English** · [简体中文](./README.zh-CN.md)
+
+</div>
 
 ---
 
-## 1. Why New Chats Gradually Start Bloated & Distracted
+## 1. Why Every New Chat Quietly Slows Down Over Time
 
-As you explore Google Antigravity over weeks of real work, you naturally install one-off skills, document/office helper suites, and external MCP servers for temporary tasks. Even after you move on to completely unrelated coding projects, **every global skill summary, rule block, and active tool listing continues loading into Turn 1 of every new conversation**. Over time, startup prompts swell, model focus drifts, and you have no white-box view of *what* is actually being sent to the AI.
+As you explore **Google Antigravity**, it is effortless to install a 5-skill Feishu/Lark suite for one doc, connect a 20-tool staging Postgres MCP server for one bug, or add long paragraphs to `GEMINI.md` — and forget about them.
+
+Because global extensions inject their descriptions, rule files, and tool directories into **Turn 1 of every new conversation**, your AI quietly pays a permanent tax in diluted attention, slower first-token response, and faster context exhaustion — even in unrelated everyday chats:
 
 <p align="center">
-  <img src="./assets/concept-context-bloat.svg" alt="From Hidden Startup Baggage to Clean Everyday Baseline" width="96%" />
+  <img src="./assets/concept-hygiene.jpg" width="880" alt="How Forgotten Temporary Skills, Heavy MCPs, and Rules Bloat Every New Chat vs. Context Hygiene Radar" />
 </p>
 
-**Context Hygiene** turns black-box startup context into an interactive white-box radar — diagnosing **7 real sources of context bloat** in plain everyday language first, while keeping file paths and token math tucked behind an optional **`</> Technical Details`** toggle:
+| Hidden Startup Baggage | What Quietly Happens Behind the Scenes | How Context Hygiene Solves It |
+| :--- | :--- | :--- |
+| **Forgotten One-Off Skills & Suites** | Installing 5–15 specialized skills injects thousands of words into `<skills>` on every single chat turn — even if you haven't touched them in weeks. | **Combine & Sleep + Zero-Toggle Recall**: Groups related series into one sleeping switch (`~/.gemini/config/archive/bundles`), yet AI can still recall any sleeping skill **for a single turn on demand** via `use_sleeping_skill` without flipping switches! |
+| **Single-Project Tools Loaded Globally** | A GUI automation or mobile testing skill used 100% inside one repo still loads into every other backend or writing chat. | **Workspace Affinity Scoping**: Detects `>=80%` single-project usage from local logs and scopes the skill via `<workspace>/.agents/skills.json` (`include_only`) — automatic inside that repo, **0 tokens everywhere else**. |
+| **Idle Heavy External MCP Services** | Temporary database, cloud, or browser MCP connections stay mounted in `mcp_config.json`; deleting them manually risks losing API keys and `env` args. | **Lossless `0600` Credential Vault**: Parks idle MCP entries into `state.db` (`mcp_registry` with SHA-256 external-edit sync) and hot-refreshes via `RefreshMcpServers` — **1-click restore, zero lost keys**. |
+| **Black-Box System Prompt & Rule Overflow** | You cannot easily see the exact text sent to AI at startup, which file injected a stale instruction, or how close `GEMINI.md` is to the `20,000 tok` truncation cap. | **White-Box Prompt X-Ray & Source Search**: Inspects exact injected text blocks, tracks rule capacity %, and searches any keyword back to its exact file and line number. |
+| **Bloat Creeping Back Next Week** | Even after a manual cleanup, installing two temporary skills next Tuesday bloats every future chat all over again. | **Anti-Rebloat Auto-Sleep Guard**: Supports **Clean Every New Chat (`0d` strict baseline)** or **`7 / 14 / 30 days`** idle auto-sleep with 100% lossless LIFO **Undo**. |
 
-| What Piles Up Over Time | Why It Weighs Down New Chats | How Context Hygiene Fixes It | *(Technical Basis, On-Demand)* |
-| :--- | :--- | :--- | :--- |
-| **1. Multi-skill suites (`lark-*`, etc.) load into every unrelated coding chat** | Installing 5 related office/cloud skills injects 5 separate instruction blocks into every chat even when unused for weeks | **1-Switch Suite Bundling**: Combines related skills into one sleeping group; turn the whole group on or unbundle anytime | *Packages `~/.agents/skills/<prefix>-*` into a toggleable local suite* |
-| **2. Project-specific skills stay active globally everywhere** | A skill you only use inside one repository keeps tagging along in every other project and quick chat | **Project-Only Scoping**: Limits the skill so it loads automatically **only inside that project folder**, zero cost elsewhere | *Moves to `skills-archive` & binds `<workspace>/.agents/skills.json` `include_only`* |
-| **3. Temporary skills & heavy MCP servers sit idle after a task ends** | One-off experiment skills and 20-endpoint external MCP connections remain turned on indefinitely | **Lossless Sleep & Auto-Tidy**: Puts idle extras to sleep in 1 click (and optionally auto-sleeps temporary items unused for 14+ days) | *`0600` `state.db` `mcp_registry` with SHA-256 key sync + `RefreshMcpServers`* |
-| **4. AI follows a mysterious old habit or global rules silently truncate** | Hidden instructions buried in `GEMINI.md` or verbose skill descriptions alter behavior — or hit Antigravity's rule budget cap | **What AI Sees & Capacity Guard**: Full-text keyword source finder with 1-click **`Open File`** + early rule capacity warnings | *Monitors `20,000`-token / `24 KB` rule caps & `<skills>` frontmatter bytes* |
-| **5. Uninstalled MCP servers leave orphan schema folders on disk** | Removing an MCP entry leaves behind stale cached tool JSON folders under `~/.gemini/antigravity/mcp/` | **Leftover Cache Cleanup**: Sweeps orphaned cache directories cleanly with reversible backup | *Diffs `~/.gemini/antigravity/mcp/*` against live global & plugin MCPs* |
+> **Part of the Watchdog Ecosystem**: Context Hygiene pairs naturally with **[Model Watchdog](https://github.com/threadshare/antigravity-model-watchdog)** (which guards against mid-session AI reasoning drops, silent `-s` model downgrades, and cold `/compact` fatigue) while shipping as a standalone, zero-dependency plugin.
 
 ---
 
-## 2. 30-Second Walkthrough (Live Radar Scan + 1-Click Clean)
+## 2. Two-Stage Interactive Radar UI (Simple First, Granular When Needed)
+
+Context Hygiene renders natively inside the Antigravity side pane via `@modelcontextprotocol/ext-apps`, automatically matching **Dark / Light themes** and **Host Language (`English` / `简体中文`)**.
+
+- **Stage 1 — Open to a Live Radar Scan & 4-Way Smart Triage**: No token jargon or endless checklists on launch. A sweeping 5-signal radar pinpoints optimizable bloat and offers **`1-Click Clean & Auto-Guard`**, which intelligently:
+  1. **Protects active daily drivers** (auto-pins unpinned skills used across multiple projects in the last 14 days so active tools never break),
+  2. **Project-scopes single-repo skills** (`>=80%` usage in one workspace) to `<workspace>/.agents/skills.json`,
+  3. **Combines idle multi-skill series** (e.g., `lark-*`) into a single sleeping switch, and
+  4. **Sleeps remaining unused items** while arming Auto-Sleep Guard — all in **one atomic, 1-click-reversible transaction**.
+- **Stage 2 — Effortless On-Demand Recall & Power-User Control**: Whenever you casually ask for a sleeping skill in chat (e.g., pasting a Feishu link), AI can invoke `use_sleeping_skill` to read its `SKILL.md` **for that turn only** while future chats stay clean. Power users can also drill into **Extensions**, **What AI Sees**, **Advanced Rules (`</> Technical Details` + Custom Rule Builder)**, and **Undo Log**:
 
 <p align="center">
-  <img src="./assets/demo-en.gif" alt="Context Hygiene Live Radar Scan & 1-Click Clean Walkthrough" width="96%" />
+  <img src="./assets/demo-en.gif" width="880" alt="Context Hygiene Interactive Radar Walkthrough (5-Signal Sweep, 1-Click Smart Triage, Private Archive, Prompt X-Ray & Auto-Sleep)" />
 </p>
 
-### Step 1: 1-Line Install (No Go Toolchain Needed)
+### How to Open Context Hygiene
 
-**macOS & Linux:**
+- **From the Side Pane**: Click **Context Hygiene** in the Antigravity auxiliary side panel (`aux_pane` / `global` entrypoint).
+- **From Any Chat**: Ask *"Open Context Hygiene to check my startup context overhead"* (triggers `open_context_hygiene`).
+- **From the Terminal**:
+  ```bash
+  ~/.gemini/config/plugins/context-hygiene/bin/hygiene status
+  ~/.gemini/config/plugins/context-hygiene/bin/hygiene advise
+  ~/.gemini/config/plugins/context-hygiene/bin/hygiene reset --dry-run
+  ~/.gemini/config/plugins/context-hygiene/bin/hygiene undo
+  ```
+
+---
+
+## 3. Under the Hood: Performance & Zero-Loss Architecture
+
+Context Hygiene is engineered so the hygiene tool itself **never becomes overhead, never pollutes shared agent folders, and never leaks background processes**.
+
+<p align="center">
+  <img src="./assets/architecture-en.svg" width="880" alt="Context Hygiene 4-Way Smart Triage, On-Demand Recall, and L0-L2 Cache Pipeline" />
+</p>
+
+1. **Zero Inference Hot-Path Latency**: Binds **only** to `SessionStart` (0 hooks on `UserPromptSubmit`, `PreToolUse`, or `PostToolUse`). An `L0` directory & child-manifest `os.Stat` fingerprint short-circuits unchanged startups in **`~2.5 ms`** without even opening SQLite.
+2. **Near-Zero Prompt Footprint (`<10 tokens`)**: All 11 UI management endpoints (`app_get_snapshot`, `app_execute_action`, `app_search_prompt`, etc.) declare `_meta.ui.visibility: ["app"]`, keeping them **100% invisible to the LLM**. Only two tiny read-only lazy endpoints (`open_context_hygiene` and `use_sleeping_skill`) appear under `<mcp_servers> Lazy:`.
+3. **Zero-Token Startup Notices**: `SessionStart` reminders emit via `systemMessage: ""` + `metadata.user_markdown`, rendering cleanly for you in the chat UI while injecting **0 tokens** into model history.
+4. **4-Layer Isolation, Symlink Protection & Zero Process Leaks**:
+
+<p align="center">
+  <img src="./assets/anti-leak-en.svg" width="880" alt="Context Hygiene 4-Layer Zero-Loss Isolation & Zero-Leak Architecture" />
+</p>
+
+- **Antigravity-Private Archive Vault (`~/.gemini/config/archive/{skills,bundles}`)**: Sleeping skills and combined suites live inside Antigravity's own config tree rather than creating non-standard sibling folders inside shared `~/.agents/` (`npx skills`). Original parent directories (`~/.agents/skills` vs. `~/.gemini/config/skills`) are remembered in `skill_origins` for exact round-trip restoration.
+- **Cross-Agent Symlink Materialization**: Before moving a shared skill out of `~/.agents/skills`, Context Hygiene inspects `~/.claude/skills`, `~/.cursor/skills`, `~/.codex/skills`, `~/.windsurf/skills`, and `~/.cline/skills`; if another AI coding client symlinks to that skill, an independent directory copy is materialized for that client automatically so **external tools never suffer broken symlinks**.
+- **Zero `config.json` Mutations & Lossless `0600` MCP Registry**: Live plugin enablement is queried read-only via Antigravity's `GetAllPlugins` Connect RPC (`~/.gemini/config/config.json` is never read or modified). Archived MCP servers preserve full commands, arguments, and `env` secrets in `0600`-permissioned `state.db` with SHA-256 external-edit reconciliation and strict LIFO entry-level rollback.
+- **AST-Enforced Zero `os/exec`**: Pure-Go `CGO_ENABLED=0` static binary (`modernc.org/sqlite`); unit tests parse the Go AST across every production file to guarantee **0 subprocess invocations**.
+
+### Extensible Two-Track Recommendation Engine
+
+| Extension Track | How It Works | Rebuild Needed? |
+| :--- | :--- | :---: |
+| **1. Declarative Rules (`UI Builder` / `rules.d/*.json`)** | Create rules directly in **Advanced → Custom Cleanup Rule Builder** (with instant local match preview) or drop `.json` files into `~/.gemini/antigravity/plugin_data/context-hygiene/rules.d/` (supports comma keywords or `/regex/` + metrics like `uses_14d`, `uses_30d`, `always_on_tokens`, `top_workspace_pct`, `tool_count`, `age_days`). | **No** |
+| **2. Compiled Go Heuristics (`internal/hygiene/rules_builtin.go`)** | Implement an `AdvisorRuleDef` and register it in `BuiltinAdvisorRules` (`rules_registry.go`). Persistence, threshold dropdowns, hit badges, and UI action cards render automatically. | `go build` only (0 UI edits) |
+
+---
+
+## 4. Installation (macOS / Linux / Windows)
+
+### Option A: Native Antigravity Plugin Manager / CLI
+
+Once listed in the Antigravity Extensions panel, search **"Context Hygiene"** and click **Install**, or install directly from GitHub:
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-context-hygiene/main/install.sh | bash
+agy plugin install https://github.com/threadshare/antigravity-context-hygiene
 ```
 
-**Windows PowerShell:**
+*(On first launch without a pre-bundled binary, `scripts/run-hygiene.sh` / `run-hygiene.ps1` automatically downloads the matching GitHub Release archive, verifies `SHA256SUMS`, caches the binary in `${PLUGIN_DATA}/bin/`, and `exec`s in-place with zero wrapper overhead.)*
+
+### Option B: 1-Line Prebuilt Release Installer (No Go / Node Required)
+
+**macOS & Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-context-hygiene/main/install.sh | bash -s -- --prebuilt
+```
+
+**Windows (PowerShell):**
+
 ```powershell
 irm https://raw.githubusercontent.com/threadshare/antigravity-context-hygiene/main/install.ps1 | iex
 ```
 
-*(On macOS & Linux you can also install via the Antigravity CLI: `agy plugin install https://github.com/threadshare/antigravity-context-hygiene`; on native Windows use the PowerShell command above.)*
+### Option C: Build From Source & Strict Validation
 
-### Step 2: Open the Startup Radar — Clean & Auto-Guard in 1 Click
-
-Open **Context Hygiene** from either entrypoint in the Google Antigravity App:
-- **Left Global Sidebar**: Click **Context Hygiene** — the radar sweeps your installed skills, MCP servers, plugins, and custom rules, lighting up 5 signal blips sequentially.
-- **Chat Side Pane (`+` menu)**: Click **`+` → Context Hygiene** beside any conversation.
-- **1-Click Clean & Auto-Guard**: Click **`1-Click Clean & Auto-Guard`** to combine loose multi-skill sets, turn off unused temporary items (keeping your pinned **`Essentials`** untouched), and enable 14-day **`Auto-Sleep`** so bloat never creeps back in. No files are ever deleted, and **`Undo`** restores everything in one click.
-- **Automatic Language & Theme Sync**: Reads Antigravity's `hostContext.locale` and `theme` automatically (`English` / `简体中文`, Dark / Light), with a manual language selector in the header.
-
-### Step 3: 5-Tab Power-User Control (`Extensions`, `What AI Sees`, `Advanced`, `Log`)
-
-- **`Extensions`**: Pin everyday tools as **`Essentials`**, scope skills to a single project folder (**`Project-Only`**), turn combined suites on/off or **`Unbundle`** them, and save custom **Work Modes** (e.g., *Everyday Clean* vs. *Feishu Docs Mode*).
-- **`What AI Sees`**: Read the exact text blocks injected into new chats (`GEMINI.md` rules, `<skills>` directory lines, MCP tool listings, system prompt assembly order) and search any keyword to pinpoint which file injected it.
-- **`Advanced`**: Configure `Off | Alert Only | Auto-Sleep` (`7 / 14 / 30 days`), tune thresholds on all 7 built-in diagnosis rules, toggle **`</> Technical Details`**, or create custom keyword/size rules with live match preview (plus declarative `rules.d/*.json` support).
-- **`Log`**: Inspect every cleanup, bundle, or project-scoping transaction and revert step-by-step in strict LIFO order.
-
----
-
-## 3. Privacy, Safety & Zero-Lag Architecture
-
-<p align="center">
-  <img src="./assets/architecture-en.svg" alt="Context Hygiene Advisor Rules and Zero-Lag Pure-Go Architecture" width="96%" />
-</p>
-
-1. **0.00 ms Turn Latency & Zero Prompt-Token Pollution**:
-   - Registers **zero** hot-path inference or tool hooks (`PreInvocation`, `PostInvocation`, and `PreToolUse` are completely untouched).
-   - `SessionStart` uses a pure-`stat` L0 directory & manifest fingerprint (`~2.5 ms`); startup notices render via `metadata.user_markdown` with `systemMessage: ""` (**0 LLM tokens consumed**), and all 12 UI management RPCs declare `visibility: ["app"]`.
-2. **Lossless File Moves, `0600` Credential Safety & External-Edit Reconciliation**:
-   - **Zero File Deletion**: Sleeping skills move atomically to `~/.agents/skills-archive` (symlinks preserved as symlinks); sleeping suites move to `~/.agents/plugins-archive`.
-   - **Secret-Safe MCP Archiving**: Standalone `mcp_config.json` entries (including `env` API keys and tokens) are stored locally in `${PLUGIN_DATA}/state.db` (`0600` permissions) with SHA-256 reconciliation so manual key edits made outside the plugin are never overwritten.
-   - **100% Local & Zero Process Leaks**: Static pure-Go binary (`CGO_ENABLED=0`, in-process `modernc.org/sqlite`), AST-verified to forbid `"os/exec"`, paired with POSIX `exec` and OS-native parent-exit watchdogs on macOS, Linux, and Windows.
+Requires Go `1.23+` (and Bun/Node only if rebuilding `ui/`):
 
 ```bash
-# CLI status summary, actionable recommendations, dry-run baseline reset, and 1-click undo
-~/.gemini/config/plugins/context-hygiene/bin/hygiene status
-~/.gemini/config/plugins/context-hygiene/bin/hygiene advise
-~/.gemini/config/plugins/context-hygiene/bin/hygiene reset --dry-run
-~/.gemini/config/plugins/context-hygiene/bin/hygiene undo
+git clone https://github.com/threadshare/antigravity-context-hygiene.git
+cd antigravity-context-hygiene
+bash ./install.sh --from-source
 
-# Official Antigravity Marketplace strict validation (0 errors, 0 warnings)
-agy plugin validate --strict .
+# Run AST zero-exec guard, zero-emoji guard, symlink safety, smart triage & undo test suites
+CGO_ENABLED=0 go test -v ./...
+
+# Validate strict Antigravity plugin specification compliance (0 warnings, 0 errors)
+rm -rf bin && agy plugin validate . --strict
 ```
+
+### Uninstall
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-context-hygiene/main/install.sh | bash -s -- --uninstall
+```
+
+*(To also remove `${PLUGIN_DATA}` transaction history and backups, pass `--purge-data`.)*
 
 ---
 
 ## License
 
-[MIT](./LICENSE)
+Released under the [MIT License](./LICENSE).

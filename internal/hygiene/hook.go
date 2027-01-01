@@ -59,9 +59,13 @@ func HandleHook(paths EnvPaths, payload HookPayload) map[string]any {
 	fp, ok := LoadL0Fingerprint(paths)
 
 	needRecompute := !ok || fp.Signature != sig || fp.Policy.WarnThresholdTok <= 0
-	// In "auto" mode, re-evaluate idle expiry at most once every 6 hours if unpinned items exist
-	if !needRecompute && fp.Policy.SessionNoticeMode == "auto" && fp.UnpinnedGlobalCount > 0 && (nowUnix-fp.UpdatedAt) > 21600 {
-		needRecompute = true
+	// In "auto" mode:
+	// - When AutoArchiveIdleDays == 0 ("strict new-chat baseline"), tidy unpinned temporary items on every new chat!
+	// - Otherwise re-evaluate idle expiry at most once every 6 hours if unpinned items exist.
+	if !needRecompute && fp.Policy.SessionNoticeMode == "auto" && fp.UnpinnedGlobalCount > 0 {
+		if fp.Policy.AutoArchiveIdleDays == 0 || (nowUnix-fp.UpdatedAt) > 21600 {
+			needRecompute = true
+		}
 	}
 
 	var autoArchivedSummary string
@@ -77,19 +81,22 @@ func HandleHook(paths EnvPaths, payload HookPayload) map[string]any {
 		disk := ScanDiskAssets(paths, store, nil)
 
 		// Optional Auto-Tidy: archive unpinned global items idle past AutoArchiveIdleDays
-		if policy.SessionNoticeMode == "auto" && policy.AutoArchiveIdleDays > 0 {
-			l2 := loadL2UsageCache(paths)
-			cutoff := nowUnix - int64(policy.AutoArchiveIdleDays)*86400
+		// (AutoArchiveIdleDays == 0 means strict new-chat clean: strip all unpinned temporary items immediately on new chat)
+		if policy.SessionNoticeMode == "auto" && policy.AutoArchiveIdleDays >= 0 {
 			recentlyUsed := make(map[string]bool)
-			for _, conv := range l2.Conversations {
-				if conv.LastTs < cutoff {
-					continue
-				}
-				for sk := range conv.SkillHits {
-					recentlyUsed["skill:"+sk] = true
-				}
-				for mc := range conv.MCPHits {
-					recentlyUsed["mcp:"+mc] = true
+			if policy.AutoArchiveIdleDays > 0 {
+				l2 := loadL2UsageCache(paths)
+				cutoff := nowUnix - int64(policy.AutoArchiveIdleDays)*86400
+				for _, conv := range l2.Conversations {
+					if conv.LastTs < cutoff {
+						continue
+					}
+					for sk := range conv.SkillHits {
+						recentlyUsed["skill:"+sk] = true
+					}
+					for mc := range conv.MCPHits {
+						recentlyUsed["mcp:"+mc] = true
+					}
 				}
 			}
 
@@ -98,14 +105,24 @@ func HandleHook(paths EnvPaths, payload HookPayload) map[string]any {
 				if !a.Enabled || a.Allowlisted || !isActionableUserAsset(a) {
 					continue
 				}
-				if a.Scope == ScopeGlobal && a.AgeDays >= policy.AutoArchiveIdleDays && !recentlyUsed[a.Key] && !recentlyUsed["skill:"+a.Name] {
-					autoKeys = append(autoKeys, a.Key)
-					autoNames = append(autoNames, a.Name)
+				if a.Scope == ScopeGlobal {
+					if policy.AutoArchiveIdleDays == 0 || (a.AgeDays >= policy.AutoArchiveIdleDays && !recentlyUsed[a.Key] && !recentlyUsed["skill:"+a.Name]) {
+						autoKeys = append(autoKeys, a.Key)
+						autoNames = append(autoNames, a.Name)
+					}
 				}
 			}
 			if len(autoKeys) > 0 {
 				if rec, aerr := ArchiveOrRestoreAssets(paths, store, autoKeys, true); aerr == nil && rec != nil {
-					if isChineseLocale(policy.Locale) {
+					if policy.AutoArchiveIdleDays == 0 {
+						if isChineseLocale(policy.Locale) {
+							autoArchivedSummary = fmt.Sprintf("**Context Hygiene** · 已按「每次新对话仅保留常用项」策略自动收起 **%d 个临时扩展**（%s），当前需要用时直接说即可按需唤醒，或点「撤回」恢复。",
+								len(autoNames), summarizeNamesZh(autoNames, 3))
+						} else {
+							autoArchivedSummary = fmt.Sprintf("**Context Hygiene** · Automatically parked **%d temporary extensions** (%s) for a clean new chat. They can still be recalled on demand or undone anytime.",
+								len(autoNames), summarizeNamesEn(autoNames, 3))
+						}
+					} else if isChineseLocale(policy.Locale) {
 						autoArchivedSummary = fmt.Sprintf("**Context Hygiene** · 已自动为你收起 **%d 个超过 %d 天未使用的临时扩展**（%s），让新对话保持轻盈。如需找回，随时可在右侧 **Context Hygiene** 点「撤回」恢复。",
 							len(autoNames), policy.AutoArchiveIdleDays, summarizeNamesZh(autoNames, 3))
 					} else {

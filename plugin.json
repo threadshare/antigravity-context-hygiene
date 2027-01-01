@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "context-hygiene",
   "displayName": "Context Hygiene",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Startup context radar & 1-click slimming UI: spots idle skills, heavy MCP tools, and bloated rules weighing down new chats — combine, project-scope, or auto-sleep safely with 1-click Undo.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

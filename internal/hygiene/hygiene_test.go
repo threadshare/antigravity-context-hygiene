@@ -422,3 +422,160 @@ func TestMultiSurfaceAppDataDirTelemetryAndMCPAnnotations(t *testing.T) {
 		t.Fatalf("expected readOnlyHint/destructiveHint annotations on open_context_hygiene, got: %s", string(raw))
 	}
 }
+
+// 8. v1.1.0 Archive Isolation (~/.gemini/config/archive), Origin-Root Restore, Cross-Agent Symlink Protection,
+// 4-Way Smart Triage, 0-Day Strict New-Chat Guard, and Zero-Toggle On-Demand Recall (use_sleeping_skill).
+func TestArchiveIsolationSymlinkSafetySmartTriageAndOnDemandRecall(t *testing.T) {
+	paths, store := setupTestEnv(t)
+
+	// Verify archive directories live cleanly under ~/.gemini/config/archive/{skills,bundles}, NOT ~/.agents/
+	if !strings.Contains(filepath.ToSlash(paths.SkillArchiveDir), ".gemini/config/archive/skills") {
+		t.Fatalf("expected SkillArchiveDir under .gemini/config/archive/skills, got %s", paths.SkillArchiveDir)
+	}
+	if !strings.Contains(filepath.ToSlash(paths.PluginArchiveDir), ".gemini/config/archive/bundles") {
+		t.Fatalf("expected PluginArchiveDir under .gemini/config/archive/bundles, got %s", paths.PluginArchiveDir)
+	}
+
+	// A) Cross-agent symlink protection: create a skill in ~/.agents/skills/shared-skill and symlink ~/.claude/skills/shared-skill -> it
+	sharedDir := writeTestSkill(t, paths.GlobalSkillsDir, "shared-skill", "Shared cross-agent skill for diagrams and charts.")
+	claudeSkills := filepath.Join(paths.HomeDir, ".claude", "skills")
+	if err := os.MkdirAll(claudeSkills, 0o755); err != nil {
+		t.Fatalf("mkdir claude skills: %v", err)
+	}
+	claudeLink := filepath.Join(claudeSkills, "shared-skill")
+	if err := os.Symlink(sharedDir, claudeLink); err != nil {
+		t.Fatalf("symlink claude skill: %v", err)
+	}
+
+	// B) Origin-root memory: create a skill in ~/.gemini/config/skills/cfg-only-skill
+	writeTestSkill(t, paths.ConfigSkillsDir, "cfg-only-skill", "Antigravity config-scoped skill.")
+
+	// Archive both -> verify Claude's skill was materialized (no broken symlink!) and cfg-only-skill restores back to ConfigSkillsDir!
+	if _, err := ArchiveOrRestoreAssets(paths, store, []string{"skill:shared-skill", "skill:cfg-only-skill"}, true); err != nil {
+		t.Fatalf("archive skills: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(claudeLink, "SKILL.md")); err != nil {
+		t.Fatalf("expected sibling client ~/.claude/skills/shared-skill/SKILL.md to remain intact after Antigravity archive: %v", err)
+	}
+	lfi, err := os.Lstat(claudeLink)
+	if err != nil || (lfi.Mode()&os.ModeSymlink != 0) {
+		t.Fatalf("expected ~/.claude/skills/shared-skill materialized as real directory, got mode=%v err=%v", lfi.Mode(), err)
+	}
+
+	// C) On-demand recall via use_sleeping_skill without re-enabling globally!
+	handler := NewMCPHandler(paths, "<html></html>")
+	listRes, rpcErr := handler.HandleMethod("tools/call", json.RawMessage(`{"name":"use_sleeping_skill","arguments":{"query":"diagram"}}`))
+	if rpcErr != nil {
+		t.Fatalf("use_sleeping_skill search error: %+v", rpcErr)
+	}
+	listJSON, _ := json.Marshal(listRes)
+	if !strings.Contains(string(listJSON), "shared-skill") {
+		t.Fatalf("expected use_sleeping_skill query=diagram to find shared-skill, got: %s", string(listJSON))
+	}
+
+	loadRes, rpcErr := handler.HandleMethod("tools/call", json.RawMessage(`{"name":"use_sleeping_skill","arguments":{"name":"shared-skill"}}`))
+	if rpcErr != nil {
+		t.Fatalf("use_sleeping_skill load error: %+v", rpcErr)
+	}
+	loadJSON, _ := json.Marshal(loadRes)
+	if !strings.Contains(string(loadJSON), "Detailed body instructions.") {
+		t.Fatalf("expected full SKILL.md returned by use_sleeping_skill, got: %s", string(loadJSON))
+	}
+
+	// Restore cfg-only-skill -> must return to ConfigSkillsDir (~/.gemini/config/skills), NOT GlobalSkillsDir!
+	if _, err := ArchiveOrRestoreAssets(paths, store, []string{"skill:cfg-only-skill"}, false); err != nil {
+		t.Fatalf("restore cfg-only-skill: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.ConfigSkillsDir, "cfg-only-skill", "SKILL.md")); err != nil {
+		t.Fatalf("expected cfg-only-skill restored to original ConfigSkillsDir: %v", err)
+	}
+
+	// D) 4-Way Smart Triage: active 14d multi-project skill auto-pinned, single-project skill auto-scoped, idle skill archived!
+	wsAlpha := filepath.Join(filepath.Dir(paths.HomeDir), "workspace-alpha")
+	wsBeta := filepath.Join(filepath.Dir(paths.HomeDir), "workspace-beta")
+	_ = os.MkdirAll(wsBeta, 0o755)
+	writeTestSkill(t, paths.GlobalSkillsDir, "daily-driver", "Used across multiple workspaces every week.")
+	writeTestSkill(t, paths.GlobalSkillsDir, "alpha-only", "Used exclusively inside workspace-alpha.")
+	writeTestSkill(t, paths.GlobalSkillsDir, "forgotten-tmp", "Never used temporary skill.")
+
+	// Seed L2 usage cache directly so telemetry sees real multi-workspace vs single-workspace hits
+	nowUnix := time.Now().Unix()
+	l2 := l2UsageCache{
+		Conversations: map[string]convRollupEntry{
+			"c1": {Workspace: wsAlpha, LastTs: nowUnix - 3600, SkillHits: map[string]int{"daily-driver": 1, "alpha-only": 1}},
+			"c2": {Workspace: wsBeta, LastTs: nowUnix - 7200, SkillHits: map[string]int{"daily-driver": 1}},
+			"c3": {Workspace: wsAlpha, LastTs: nowUnix - 10800, SkillHits: map[string]int{"alpha-only": 1}},
+		},
+	}
+
+	// Also seed conversation_summaries.db so CollectTelemetry scans c1, c2, c3
+	_ = os.MkdirAll(filepath.Dir(paths.ConvSummariesDB), 0o755)
+	sdb, err := sql.Open("sqlite", FormatSQLiteURI(paths.ConvSummariesDB, false, 1000, false))
+	if err != nil {
+		t.Fatalf("open summaries db: %v", err)
+	}
+	_, _ = sdb.Exec(`CREATE TABLE IF NOT EXISTS conversation_summaries (
+		conversation_id TEXT PRIMARY KEY,
+		title TEXT NOT NULL DEFAULT '',
+		workspace_uris TEXT NOT NULL DEFAULT '',
+		last_modified_time TEXT NOT NULL,
+		parent_conversation_id TEXT NOT NULL DEFAULT '',
+		not_fully_idle INTEGER NOT NULL DEFAULT 0,
+		app_data_dir TEXT NOT NULL DEFAULT ''
+	)`)
+	nowRFC := time.Now().UTC().Format(time.RFC3339Nano)
+	for _, row := range []struct{ id, ws string }{
+		{"c1", "file://" + wsAlpha},
+		{"c2", "file://" + wsBeta},
+		{"c3", "file://" + wsAlpha},
+	} {
+		logDir := filepath.Join(paths.BrainDir, row.id, ".system_generated", "logs")
+		_ = os.MkdirAll(logDir, 0o755)
+		tr := filepath.Join(logDir, "transcript.jsonl")
+		_ = os.WriteFile(tr, []byte("{}\n"), 0o644)
+		fi, _ := os.Stat(tr)
+		cv := l2.Conversations[row.id]
+		cv.Size = fi.Size()
+		cv.MtimeUnix = fi.ModTime().Unix()
+		l2.Conversations[row.id] = cv
+		_, _ = sdb.Exec(`INSERT OR REPLACE INTO conversation_summaries(conversation_id, title, workspace_uris, last_modified_time) VALUES(?, ?, ?, ?)`,
+			row.id, row.id, row.ws, nowRFC)
+	}
+	_ = sdb.Close()
+	saveL2UsageCache(paths, l2)
+
+	if _, err := OneClickSmartClean(paths, store); err != nil {
+		t.Fatalf("OneClickSmartClean 4-way: %v", err)
+	}
+	allowAfter := store.GetAllowlistMap()
+	if !allowAfter["skill:daily-driver"] {
+		t.Fatalf("expected daily-driver (used across 2 projects in 14d) auto-pinned as Essential!")
+	}
+	sjAlpha, err := os.ReadFile(filepath.Join(wsAlpha, ".agents", "skills.json"))
+	if err != nil || !strings.Contains(string(sjAlpha), "alpha-only") {
+		t.Fatalf("expected alpha-only auto-scoped to workspace-alpha/.agents/skills.json, got err=%v body=%s", err, string(sjAlpha))
+	}
+	if _, err := os.Stat(filepath.Join(paths.SkillArchiveDir, "forgotten-tmp", "SKILL.md")); err != nil {
+		t.Fatalf("expected forgotten-tmp parked in SkillArchiveDir: %v", err)
+	}
+
+	// E) 0-Day Strict New-Chat Guard: any newly dropped temporary skill is automatically stripped on the very next SessionStart!
+	_, rpcErr = handler.HandleMethod("tools/call", json.RawMessage(`{"name":"app_policy_or_undo","arguments":{"op":"policy","sessionNoticeMode":"auto","autoArchiveIdleDays":0}}`))
+	if rpcErr != nil {
+		t.Fatalf("set 0-day strict policy: %+v", rpcErr)
+	}
+	if got := store.GetPolicy().AutoArchiveIdleDays; got != 0 {
+		t.Fatalf("expected AutoArchiveIdleDays=0 persisted cleanly, got %d", got)
+	}
+	writeTestSkill(t, paths.GlobalSkillsDir, "one-off-temp", "Enabled just for one task.")
+	_ = store.Close()
+
+	hookRes := HandleHook(paths, HookPayload{ConversationID: "next-new-chat", HookEventName: "SessionStart"})
+	hookBytes, _ := json.Marshal(hookRes)
+	if !strings.Contains(string(hookBytes), "one-off-temp") {
+		t.Fatalf("expected 0-day strict SessionStart hook to auto-park one-off-temp, got: %s", string(hookBytes))
+	}
+	if _, err := os.Stat(filepath.Join(paths.SkillArchiveDir, "one-off-temp", "SKILL.md")); err != nil {
+		t.Fatalf("expected one-off-temp moved to SkillArchiveDir on new chat: %v", err)
+	}
+}

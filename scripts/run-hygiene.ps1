@@ -4,7 +4,7 @@ $Repo = "threadshare/antigravity-context-hygiene"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = if ($env:PLUGIN_ROOT) { $env:PLUGIN_ROOT } else { Split-Path -Parent $ScriptDir }
-$Version = "1.0.1"
+$Version = "1.1.0"
 $PluginJsonPath = Join-Path $RootDir "plugin.json"
 if (Test-Path $PluginJsonPath) {
   try {

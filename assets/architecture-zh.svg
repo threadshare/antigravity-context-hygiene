@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430">
   <defs>
     <linearGradient id="ch_arch_zh_bg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0B1120"/>
@@ -9,59 +9,60 @@
     </marker>
   </defs>
 
-  <rect x="2" y="2" width="956" height="416" rx="14" fill="url(#ch_arch_zh_bg)" stroke="#1E293B" stroke-width="2"/>
+  <rect x="2" y="2" width="956" height="426" rx="14" fill="url(#ch_arch_zh_bg)" stroke="#1E293B" stroke-width="2"/>
 
-  <!-- Left Column -->
-  <rect x="24" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
-  <text x="44" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">1. 七大智能诊断规则与无损可逆操作引擎</text>
-  <text x="44" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12">默认展示通俗人话结论；不删原文件，支持按步无损撤回</text>
+  <!-- Left Column: 4-Way Smart Triage & Zero-Toggle Recall -->
+  <rect x="24" y="24" width="446" height="382" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700">1. 四路智能分流瘦身与零开关按需唤醒</text>
+  <text x="44" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12">基于本机近 14/30 天真实激活频次与项目亲和度自动分流</text>
 
-  <g font-family="ui-monospace, SFMono-Regular, 'PingFang SC', monospace" font-size="11.5">
-    <rect x="44" y="94" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="115" fill="#E2E8F0" font-weight="700">同系列合并总开关 &amp; 单项目专用限定</text>
-    <text x="58" y="133" fill="#94A3B8">prefix_cluster_bundle · 原生 .agents/skills.json 绑定</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, monospace" font-size="11.5">
+    <rect x="44" y="94" width="406" height="50" rx="8" fill="#0F172A" stroke="#22C55E"/>
+    <text x="58" y="115" fill="#4ADE80" font-weight="700">近期跨项目高频工具（14 天内活跃使用）</text>
+    <text x="58" y="133" fill="#94A3B8">自动标星归入「日常常用」保护，一键瘦身绝不误伤</text>
 
-    <rect x="44" y="154" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="175" fill="#E2E8F0" font-weight="700">闲置技能与重型 MCP 外部服务无损休眠</text>
-    <text x="58" y="193" fill="#94A3B8">0600 权限 state.db 保存密钥 + SHA-256 外部改密同步</text>
+    <rect x="44" y="154" width="406" height="50" rx="8" fill="#0F172A" stroke="#38BDF8"/>
+    <text x="58" y="175" fill="#38BDF8" font-weight="700">单项目专用技能（&gt;=80% 集中在同一工作区）</text>
+    <text x="58" y="193" fill="#94A3B8">写入项目 .agents/skills.json，其他日常对话零占用</text>
 
-    <rect x="44" y="214" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="235" fill="#E2E8F0" font-weight="700">个人规则容量水位保护 &amp; 后台文字关键词反查</text>
-    <text x="58" y="253" fill="#94A3B8">20,000 tok / 24 KB 截断预警 + 一键定位注入源文件</text>
+    <rect x="44" y="214" width="406" height="50" rx="8" fill="#0F172A" stroke="#A78BFA"/>
+    <text x="58" y="235" fill="#C4B5FD" font-weight="700">同系列套件与闲置临时项（近 14 天 0 使用）</text>
+    <text x="58" y="253" fill="#94A3B8">收起至私有仓 ~/.gemini/config/archive/{skills,bundles}</text>
 
-    <rect x="44" y="274" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="295" fill="#E2E8F0" font-weight="700">多工作模式切换 (Profiles) &amp; LIFO 事务日志撤回</text>
-    <text x="58" y="313" fill="#94A3B8">tx_journal 完整前镜像备份 · 随时一键原路恢复</text>
+    <rect x="44" y="274" width="406" height="50" rx="8" fill="#0F172A" stroke="#F59E0B"/>
+    <text x="58" y="295" fill="#FBBF24" font-weight="700">零打扰单次按需唤醒（use_sleeping_skill 懒加载）</text>
+    <text x="58" y="313" fill="#94A3B8">聊天提及时 AI 自动单轮借调休眠技能，无需手动来回开关</text>
 
-    <rect x="44" y="334" width="406" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-dasharray="4 3"/>
-    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="700">+ 自定义规则生成器 (实时试算) &amp; rules.d/*.json 扩展</text>
+    <rect x="44" y="336" width="406" height="50" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-dasharray="4 3"/>
+    <text x="247" y="357" text-anchor="middle" fill="#38BDF8" font-weight="700">+ 防复胖守护：每次新聊即净 (0天) / 7 / 14 / 30天</text>
+    <text x="247" y="375" text-anchor="middle" fill="#94A3B8">内置 7 项诊断规则 + rules.d/*.json 声明式扩展引擎</text>
   </g>
 
-  <!-- Right Column -->
-  <rect x="490" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
-  <text x="510" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">2. 三级高速缓存与纯 Go 零进程泄露底座</text>
-  <text x="510" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12">对话推理热路径 0.00 ms 零拦截 · AST 强制校验 0 os/exec</text>
+  <!-- Right Column: L0 -> L2 Three-Tier Performance Pipeline -->
+  <rect x="490" y="24" width="446" height="382" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700">2. 三级增量缓存流水线（聊天推理热路径零卡顿）</text>
+  <text x="510" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12">仅挂载 SessionStart；用户发消息与工具调用过程 0 Hook</text>
 
-  <g font-family="ui-monospace, SFMono-Regular, 'PingFang SC', monospace" font-size="11.5">
-    <rect x="510" y="96" width="406" height="62" rx="8" fill="#0F172A" stroke="#22C55E"/>
-    <text x="526" y="119" fill="#4ADE80" font-weight="700">0 热路径 Hook · L0 目录指纹极速短路 (~2.5 ms)</text>
-    <text x="526" y="138" fill="#94A3B8">绝不挂载 PreInvocation/PreToolUse · 纯 stat 秒过</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, monospace" font-size="11.5">
+    <rect x="510" y="96" width="406" height="64" rx="8" fill="#0F172A" stroke="#22C55E"/>
+    <text x="526" y="119" fill="#4ADE80" font-weight="700">L0 目录与子清单指纹短路（~2.5 ms 极速放行）</text>
+    <text x="526" y="139" fill="#94A3B8">纯 os.Stat 校验目录与 SKILL.md，命中时 0 数据库开销</text>
 
-    <line x1="713" y1="158" x2="713" y2="173" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
+    <line x1="713" y1="160" x2="713" y2="177" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
 
-    <rect x="510" y="176" width="406" height="62" rx="8" fill="#0F172A" stroke="#38BDF8"/>
-    <text x="526" y="199" fill="#38BDF8" font-weight="700">L1 清单增量索引 + L2 真实调用率归档 (~4.5 ms)</text>
-    <text x="526" y="218" fill="#94A3B8">精准统计 SKILL.md 实际读取次数与首轮真实上下文开销</text>
+    <rect x="510" y="180" width="406" height="64" rx="8" fill="#0F172A" stroke="#38BDF8"/>
+    <text x="526" y="203" fill="#38BDF8" font-weight="700">L1 增量资产与字节 Token 索引（~4 ms）</text>
+    <text x="526" y="223" fill="#94A3B8">按 (mtime, size) 缓存 Frontmatter 与 MCP Schema 体积</text>
 
-    <line x1="713" y1="238" x2="713" y2="253" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
+    <line x1="713" y1="244" x2="713" y2="261" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
 
-    <rect x="510" y="256" width="406" height="62" rx="8" fill="#0F172A" stroke="#A78BFA"/>
-    <text x="526" y="279" fill="#C4B5FD" font-weight="700">提醒卡 0 Token 消耗 &amp; 面板内部接口对模型全隐藏</text>
-    <text x="526" y="298" fill="#94A3B8">user_markdown 零上下文污染 + 12 个 visibility:["app"]</text>
+    <rect x="510" y="264" width="406" height="64" rx="8" fill="#0F172A" stroke="#A78BFA"/>
+    <text x="526" y="287" fill="#C4B5FD" font-weight="700">L2 历史对话增量使用统计（只读连接 + 多端兼容）</text>
+    <text x="526" y="307" fill="#94A3B8">增量扫描 transcript.jsonl，兼容桌面端与 antigravity-cli</text>
 
-    <line x1="713" y1="318" x2="713" y2="333" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
+    <line x1="713" y1="328" x2="713" y2="343" stroke="#64748B" stroke-width="1.5" marker-end="url(#ch_arch_zh_arrow)"/>
 
-    <rect x="510" y="336" width="406" height="46" rx="8" fill="#0F172A" stroke="#F59E0B"/>
-    <text x="526" y="363" fill="#FBBF24" font-weight="700">纯 Go 静态单二进制 (CGO_ENABLED=0 + 跨平台父进程看门狗)</text>
+    <rect x="510" y="346" width="406" height="42" rx="8" fill="#0F172A" stroke="#F59E0B"/>
+    <text x="526" y="371" fill="#FBBF24" font-weight="700">严格 LIFO 事务日志无损撤回 + 0-Token 仅用户可见提示</text>
   </g>
 </svg>

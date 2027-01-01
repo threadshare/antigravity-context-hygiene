@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 )
 
@@ -131,7 +134,9 @@ func (h *MCPHandler) toolDefinitions() []any {
 	}
 
 	return []any{
-		// ONLY ONE model-visible tool (<40 tokens schema footprint)
+		// Two tiny model-visible lazy tools (~8 tokens total in <mcp_servers> Lazy: listing):
+		// 1) open_context_hygiene — launches the interactive Radar UI
+		// 2) use_sleeping_skill — zero-toggle on-demand recall of any archived/bundled skill for the current turn only!
 		map[string]any{
 			"name":        "open_context_hygiene",
 			"title":       "Context Hygiene",
@@ -150,6 +155,25 @@ func (h *MCPHandler) toolDefinitions() []any {
 					},
 				},
 			},
+		},
+		map[string]any{
+			"name":        "use_sleeping_skill",
+			"title":       "Recall Sleeping Skill",
+			"description": "Search or load a sleeping (archived or suite-bundled) skill on demand for the current conversation turn without permanently re-enabling it globally. Call with empty arguments or a keyword `query` to list sleeping skills, or pass `name` to read its full SKILL.md instructions.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"name": map[string]any{
+						"type":        "string",
+						"description": "Exact skill name or directory ID to load (e.g. 'lark-doc', 'documd-visuals'). Omit to search or list all sleeping skills.",
+					},
+					"query": map[string]any{
+						"type":        "string",
+						"description": "Optional keyword to filter sleeping skills by name or description (e.g. 'feishu', 'lark', 'diagram', 'gui').",
+					},
+				},
+			},
+			"annotations": readOnlyAnnotations,
 		},
 		// All management & inspection endpoints are 100% hidden from the LLM (visibility: ["app"])
 		map[string]any{"name": "app_get_snapshot", "description": "Load full context snapshot", "inputSchema": emptyObjSchema, "annotations": readOnlyAnnotations, "_meta": appOnly},
@@ -197,6 +221,17 @@ func (h *MCPHandler) dispatchTool(name string, rawArgs json.RawMessage) (any, *J
 		summary := fmt.Sprintf("Context Hygiene opened: user always-on=%d tok, optimizable=%d tok (%d unpinned items, %d recommendations).",
 			snap.Metrics.AlwaysOnUserTokens, snap.Metrics.OptimizableTokens, snap.Metrics.UnpinnedGlobalCount, len(snap.Recommendations))
 		return makeMCPResult(summary, map[string]any{"lazyLoad": true}), nil
+
+	case "use_sleeping_skill":
+		var args struct {
+			Name  string `json:"name"`
+			Query string `json:"query"`
+		}
+		if len(rawArgs) > 0 {
+			_ = json.Unmarshal(rawArgs, &args)
+		}
+		txt, payload := recallSleepingSkill(h.paths, args.Name, args.Query)
+		return makeMCPResult(txt, payload), nil
 
 	case "app_get_snapshot":
 		var args struct {
@@ -421,7 +456,7 @@ func (h *MCPHandler) dispatchTool(name string, rawArgs json.RawMessage) (any, *J
 			Op                  string `json:"op"` // "policy" | "undo" | "oneclick_smart"
 			SessionNoticeMode   string `json:"sessionNoticeMode"`
 			WarnThresholdTok    int    `json:"warnThresholdTok"`
-			AutoArchiveIdleDays int    `json:"autoArchiveIdleDays"`
+			AutoArchiveIdleDays *int   `json:"autoArchiveIdleDays"`
 			Locale              string `json:"locale"`
 			TxID                string `json:"txId"`
 			SessionID           string `json:"sessionId"`
@@ -444,8 +479,8 @@ func (h *MCPHandler) dispatchTool(name string, rawArgs json.RawMessage) (any, *J
 			if args.WarnThresholdTok > 0 {
 				cur.WarnThresholdTok = args.WarnThresholdTok
 			}
-			if args.AutoArchiveIdleDays > 0 {
-				cur.AutoArchiveIdleDays = args.AutoArchiveIdleDays
+			if args.AutoArchiveIdleDays != nil && *args.AutoArchiveIdleDays >= 0 {
+				cur.AutoArchiveIdleDays = *args.AutoArchiveIdleDays
 			}
 			if args.Locale != "" {
 				cur.Locale = args.Locale
@@ -457,4 +492,139 @@ func (h *MCPHandler) dispatchTool(name string, rawArgs json.RawMessage) (any, *J
 	default:
 		return nil, &JSONRPCError{Code: -32601, Message: "Unknown tool: " + name}
 	}
+}
+
+type sleepingSkillEntry struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Suite       string `json:"suite,omitempty"`
+	Description string `json:"description"`
+	SkillDir    string `json:"skillDir"`
+	SkillMDPath string `json:"skillMdPath"`
+}
+
+func collectSleepingSkills(paths EnvPaths) []sleepingSkillEntry {
+	var out []sleepingSkillEntry
+	seen := make(map[string]bool)
+
+	// 1. Standalone sleeping / project-scoped skills in ~/.gemini/config/archive/skills
+	if entries, err := os.ReadDir(paths.SkillArchiveDir); err == nil {
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			sDir := filepath.Join(paths.SkillArchiveDir, e.Name())
+			mdPath := filepath.Join(sDir, "SKILL.md")
+			raw, rerr := os.ReadFile(mdPath)
+			if rerr != nil {
+				continue
+			}
+			nm, ds := ParseSkillFrontmatter(raw, e.Name())
+			seen[e.Name()] = true
+			out = append(out, sleepingSkillEntry{
+				ID:          e.Name(),
+				Name:        nm,
+				Description: ds,
+				SkillDir:    sDir,
+				SkillMDPath: mdPath,
+			})
+		}
+	}
+
+	// 2. Skills inside sleeping Context Hygiene suites (~/.gemini/config/archive/bundles/*/skills/*)
+	if bEntries, err := os.ReadDir(paths.PluginArchiveDir); err == nil {
+		for _, be := range bEntries {
+			if !be.IsDir() || strings.HasPrefix(be.Name(), ".") {
+				continue
+			}
+			skRoot := filepath.Join(paths.PluginArchiveDir, be.Name(), "skills")
+			sEntries, serr := os.ReadDir(skRoot)
+			if serr != nil {
+				continue
+			}
+			for _, se := range sEntries {
+				if !se.IsDir() || strings.HasPrefix(se.Name(), ".") || seen[se.Name()] {
+					continue
+				}
+				sDir := filepath.Join(skRoot, se.Name())
+				mdPath := filepath.Join(sDir, "SKILL.md")
+				raw, rerr := os.ReadFile(mdPath)
+				if rerr != nil {
+					continue
+				}
+				nm, ds := ParseSkillFrontmatter(raw, se.Name())
+				seen[se.Name()] = true
+				out = append(out, sleepingSkillEntry{
+					ID:          se.Name(),
+					Name:        nm,
+					Suite:       be.Name(),
+					Description: ds,
+					SkillDir:    sDir,
+					SkillMDPath: mdPath,
+				})
+			}
+		}
+	}
+
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+func recallSleepingSkill(paths EnvPaths, wantName, query string) (string, map[string]any) {
+	all := collectSleepingSkills(paths)
+	want := strings.ToLower(strings.TrimSpace(wantName))
+	q := strings.ToLower(strings.TrimSpace(query))
+
+	if want != "" {
+		for _, sk := range all {
+			if strings.ToLower(sk.ID) == want || strings.ToLower(sk.Name) == want {
+				raw, err := os.ReadFile(sk.SkillMDPath)
+				if err != nil {
+					return "Failed to read sleeping skill: " + err.Error(), map[string]any{"found": false}
+				}
+				header := fmt.Sprintf("# Sleeping Skill Recalled On-Demand: %s\n- Skill Directory: `%s`\n- SKILL.md Path: `%s`\n- Note: Loaded for this session only (remains sleeping globally so future new chats stay clean).\n\n",
+					sk.Name, sk.SkillDir, sk.SkillMDPath)
+				return header + string(raw), map[string]any{
+					"found":       true,
+					"id":          sk.ID,
+					"name":        sk.Name,
+					"suite":       sk.Suite,
+					"skillDir":    sk.SkillDir,
+					"skillMdPath": sk.SkillMDPath,
+				}
+			}
+		}
+		if q == "" {
+			q = want
+		}
+	}
+
+	var matched []sleepingSkillEntry
+	for _, sk := range all {
+		if q == "" ||
+			strings.Contains(strings.ToLower(sk.ID), q) ||
+			strings.Contains(strings.ToLower(sk.Name), q) ||
+			strings.Contains(strings.ToLower(sk.Suite), q) ||
+			strings.Contains(strings.ToLower(sk.Description), q) {
+			matched = append(matched, sk)
+		}
+	}
+
+	if len(matched) == 0 {
+		if len(all) == 0 {
+			return "No sleeping skills are currently stored in the Context Hygiene archive.", map[string]any{"skills": []sleepingSkillEntry{}}
+		}
+		return fmt.Sprintf("No sleeping skills matched %q (%d total sleeping skills available; call use_sleeping_skill with empty arguments to list all).", q, len(all)), map[string]any{"skills": []sleepingSkillEntry{}}
+	}
+
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Found %d sleeping skill(s) in Context Hygiene archive (call `use_sleeping_skill` with `{\"name\": \"<id>\"}` to load full instructions for this turn without permanently re-enabling globally):\n", len(matched))
+	for _, sk := range matched {
+		suiteTag := ""
+		if sk.Suite != "" {
+			suiteTag = fmt.Sprintf(" [suite: %s]", sk.Suite)
+		}
+		fmt.Fprintf(&sb, "- `%s`%s (%s): %s\n", sk.ID, suiteTag, sk.SkillMDPath, sk.Description)
+	}
+	return sb.String(), map[string]any{"skills": matched}
 }

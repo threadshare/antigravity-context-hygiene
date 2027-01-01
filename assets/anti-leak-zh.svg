@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300">
+  <defs>
+    <linearGradient id="ch_safe_zh_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="956" height="296" rx="16" fill="url(#ch_safe_zh_bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Left: Common Context Manager Pitfalls -->
+  <rect x="24" y="24" width="446" height="252" rx="12" fill="#181219" stroke="#7F1D1D" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#FCA5A5" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700">常见扩展管理脚本的隐患（容易踩坑）</text>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, monospace" font-size="11.5">
+    <rect x="44" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="97" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="74" y="97" fill="#E2E8F0">污染共享 ~/.agents 目录，弄断 Claude / Cursor 软链接</text>
+
+    <rect x="44" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="147" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="74" y="147" fill="#E2E8F0">暴力删改 mcp_config.json，导致环境变量与 API 密钥丢失</text>
+
+    <rect x="44" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="197" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="74" y="197" fill="#E2E8F0">篡改宿主私有 config.json，或调用子进程残留僵尸进程</text>
+
+    <rect x="44" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="245" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="74" y="245" fill="#E2E8F0">管理插件自己向大模型暴露十几个工具，反而制造新膨胀</text>
+  </g>
+
+  <!-- Right: Context Hygiene 4-Layer Safety -->
+  <rect x="490" y="24" width="446" height="252" rx="12" fill="#0F1D1A" stroke="#14532D" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#86EFAC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700">Context Hygiene 四层无损隔离与零泄漏防线</text>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, monospace" font-size="11.5">
+    <rect x="510" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="97" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="546" y="97" fill="#E2E8F0">私有休眠仓 ~/.gemini/config/archive + 跨端软链自动实体化</text>
+
+    <rect x="510" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="147" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="546" y="147" fill="#E2E8F0">0600 权限 SHA-256 双向对账暂存 MCP 密钥 + 严格 LIFO 撤回</text>
+
+    <rect x="510" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="197" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="546" y="197" fill="#E2E8F0">零触碰宿主 config.json + AST 单测强约束 0 os/exec 子进程</text>
+
+    <rect x="510" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="245" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="546" y="245" fill="#E2E8F0">11 个面板接口对模型完全隐藏 (visibility:[&quot;app&quot;]) 仅占 ~8 tok</text>
+  </g>
+</svg>

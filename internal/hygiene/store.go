@@ -24,10 +24,12 @@ type EnvPaths struct {
 	ConfigDir        string // ~/.gemini/config
 	AntigravityDir   string // ~/.gemini/antigravity
 	AgentsDir        string // ~/.agents
-	GlobalSkillsDir  string // ~/.agents/skills
-	ConfigSkillsDir  string // ~/.gemini/config/skills
-	SkillArchiveDir  string // ~/.agents/skills-archive
-	PluginArchiveDir string // ~/.agents/plugins-archive (for sleeping Context Hygiene bundles)
+	GlobalSkillsDir       string // ~/.agents/skills
+	ConfigSkillsDir       string // ~/.gemini/config/skills
+	SkillArchiveDir       string // ~/.gemini/config/archive/skills (Antigravity-private sleeping skills vault)
+	PluginArchiveDir      string // ~/.gemini/config/archive/bundles (Antigravity-private sleeping skill suites)
+	LegacySkillArchiveDir string // ~/.agents/skills-archive (v1.0.x legacy path, auto-migrated)
+	LegacyPluginArchDir   string // ~/.agents/plugins-archive (v1.0.x legacy path, auto-migrated)
 	PluginsDir       string // ~/.gemini/config/plugins
 	GlobalMCPFile    string // ~/.gemini/config/mcp_config.json
 	GlobalGeminiRule string // ~/.gemini/GEMINI.md
@@ -62,10 +64,12 @@ func PathsFromHome(home, overrideDataDir string) EnvPaths {
 		ConfigDir:        filepath.Join(geminiDir, "config"),
 		AntigravityDir:   agDir,
 		AgentsDir:        agentsDir,
-		GlobalSkillsDir:  filepath.Join(agentsDir, "skills"),
-		ConfigSkillsDir:  filepath.Join(geminiDir, "config", "skills"),
-		SkillArchiveDir:  filepath.Join(agentsDir, "skills-archive"),
-		PluginArchiveDir: filepath.Join(agentsDir, "plugins-archive"),
+		GlobalSkillsDir:       filepath.Join(agentsDir, "skills"),
+		ConfigSkillsDir:       filepath.Join(geminiDir, "config", "skills"),
+		SkillArchiveDir:       filepath.Join(geminiDir, "config", "archive", "skills"),
+		PluginArchiveDir:      filepath.Join(geminiDir, "config", "archive", "bundles"),
+		LegacySkillArchiveDir: filepath.Join(agentsDir, "skills-archive"),
+		LegacyPluginArchDir:   filepath.Join(agentsDir, "plugins-archive"),
 		PluginsDir:       filepath.Join(geminiDir, "config", "plugins"),
 		GlobalMCPFile:    filepath.Join(geminiDir, "config", "mcp_config.json"),
 		GlobalGeminiRule: filepath.Join(geminiDir, "GEMINI.md"),
@@ -162,6 +166,7 @@ func OpenStateStore(paths EnvPaths) (*StateStore, error) {
 
 	s := &StateStore{paths: paths, db: db}
 	s.seedDefaultsOnce()
+	s.migrateLegacyArchivesOnce()
 	return s, nil
 }
 
@@ -226,6 +231,11 @@ func initStateSchema(db *sql.DB) error {
 			status TEXT NOT NULL,
 			created_at INTEGER NOT NULL
 		);`,
+		`CREATE TABLE IF NOT EXISTS skill_origins (
+			skill_id TEXT PRIMARY KEY,
+			origin_dir TEXT NOT NULL,
+			updated_at INTEGER NOT NULL
+		);`,
 	}
 	for _, q := range stmts {
 		if _, err := db.Exec(q); err != nil {
@@ -273,7 +283,7 @@ func (s *StateStore) GetPolicy() PolicyConfig {
 	if p.WarnThresholdTok <= 0 {
 		p.WarnThresholdTok = 1000
 	}
-	if p.AutoArchiveIdleDays <= 0 {
+	if p.AutoArchiveIdleDays < 0 {
 		p.AutoArchiveIdleDays = 14
 	}
 	if p.Locale == "" {
@@ -325,6 +335,71 @@ func (s *StateStore) ListKnownWorkspaces() []string {
 	var list []string
 	_ = json.Unmarshal([]byte(raw), &list)
 	return list
+}
+
+func (s *StateStore) RecordSkillOrigin(skillID, originDir string) {
+	skillID = strings.TrimSpace(skillID)
+	originDir = filepath.Clean(strings.TrimSpace(originDir))
+	if skillID == "" || originDir == "" || originDir == "." {
+		return
+	}
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO skill_origins(skill_id, origin_dir, updated_at) VALUES(?, ?, ?)`,
+		skillID, originDir, time.Now().Unix())
+}
+
+func (s *StateStore) GetSkillOrigin(skillID string) string {
+	var dir string
+	if err := s.db.QueryRow(`SELECT origin_dir FROM skill_origins WHERE skill_id = ?`, strings.TrimSpace(skillID)).Scan(&dir); err == nil {
+		return dir
+	}
+	return ""
+}
+
+// migrateLegacyArchivesOnce transparently migrates any v1.0.x ~/.agents/skills-archive or ~/.agents/plugins-archive
+// items into ~/.gemini/config/archive/{skills,bundles} and updates workspace .agents/skills.json references.
+func (s *StateStore) migrateLegacyArchivesOnce() {
+	migratedAny := false
+	for _, pair := range []struct {
+		oldDir string
+		newDir string
+	}{
+		{s.paths.LegacySkillArchiveDir, s.paths.SkillArchiveDir},
+		{s.paths.LegacyPluginArchDir, s.paths.PluginArchiveDir},
+	} {
+		if pair.oldDir == "" || pair.newDir == "" || filepath.Clean(pair.oldDir) == filepath.Clean(pair.newDir) {
+			continue
+		}
+		entries, err := os.ReadDir(pair.oldDir)
+		if err != nil {
+			continue
+		}
+		_ = os.MkdirAll(pair.newDir, 0o755)
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			src := filepath.Join(pair.oldDir, e.Name())
+			dst := filepath.Join(pair.newDir, e.Name())
+			if _, existsErr := os.Lstat(dst); existsErr == nil {
+				continue
+			}
+			if os.Rename(src, dst) == nil {
+				migratedAny = true
+			}
+		}
+		if rem, rerr := os.ReadDir(pair.oldDir); rerr == nil && len(rem) == 0 {
+			_ = os.Remove(pair.oldDir)
+		}
+	}
+	if migratedAny {
+		for _, ws := range s.ListKnownWorkspaces() {
+			sjPath := filepath.Join(ws, ".agents", "skills.json")
+			if raw, err := os.ReadFile(sjPath); err == nil && strings.Contains(string(raw), "~/.agents/skills-archive") {
+				updated := strings.ReplaceAll(string(raw), "~/.agents/skills-archive", "~/.gemini/config/archive/skills")
+				_ = AtomicWriteFile(sjPath, []byte(updated), 0o644)
+			}
+		}
+	}
 }
 
 func (s *StateStore) GetAllowlistMap() map[string]bool {

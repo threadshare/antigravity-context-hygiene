@@ -11,7 +11,7 @@ VERSION=""
 if [ -f "${ROOT_DIR}/plugin.json" ]; then
   VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${ROOT_DIR}/plugin.json" 2>/dev/null | head -n 1)"
 fi
-[ -z "$VERSION" ] && VERSION="1.0.1"
+[ -z "$VERSION" ] && VERSION="1.1.0"
 REPO="threadshare/antigravity-context-hygiene"
 
 if [ -x "${ROOT_DIR}/bin/hygiene" ]; then

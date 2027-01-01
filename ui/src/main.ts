@@ -253,11 +253,11 @@ const ICON = {
 
 const RULE_TECH_BASIS: Record<string, { zh: string; en: string }> = {
   prefix_cluster_bundle: {
-    zh: '扫描 ~/.agents/skills/* 同前缀目录，打包生成 ~/.agents/plugins-archive/<prefix>-suite/plugin.json（启用时移入 ~/.gemini/config/plugins）',
-    en: 'Clusters matching prefixes under ~/.agents/skills/* into ~/.agents/plugins-archive/<prefix>-suite/plugin.json (moves to ~/.gemini/config/plugins when enabled)',
+    zh: '扫描全局 skills 目录同前缀项，合并至 ~/.gemini/config/archive/bundles/<prefix>-suite/plugin.json（不污染共享 ~/.agents，且支持 use_sleeping_skill 按需单次唤醒）',
+    en: 'Clusters matching prefixes into ~/.gemini/config/archive/bundles/<prefix>-suite/plugin.json (keeps ~/.agents clean and stays recallable via use_sleeping_skill)',
   },
   workspace_affinity_scope: {
-    zh: '统计近 30 天 transcript.jsonl 中 SKILL.md 读取路径分布，迁入 ~/.agents/skills-archive 并写入项目 .agents/skills.json include_only',
+    zh: '统计近 30 天 transcript.jsonl 中 SKILL.md 读取路径分布，迁入 ~/.gemini/config/archive/skills 并写入项目 .agents/skills.json include_only',
     en: 'Computes 30d workspace read share from transcript.jsonl and scopes via <workspace>/.agents/skills.json include_only',
   },
   heavy_mcp_overhead: {
@@ -265,8 +265,8 @@ const RULE_TECH_BASIS: Record<string, { zh: string; en: string }> = {
     en: 'Archives global mcp_config.json entry into state.db mcp_registry (0600 perms + SHA-256 sync) and calls RefreshMcpServers',
   },
   idle_global_archive: {
-    zh: '对比 L2 历史增量归档库 (14d 激活次数 == 0)，原子移动目录至 ~/.agents/skills-archive 并记录可逆 tx_journal',
-    en: 'Checks L2 usage rollup (14d activations == 0), atomically moves to ~/.agents/skills-archive with reversible tx_journal',
+    zh: '对比 L2 历史增量归档库 (14d 激活次数 == 0)，自动保护 Claude/Cursor/Codex 跨端软链并移入 ~/.gemini/config/archive/skills',
+    en: 'Checks L2 usage rollup (14d activations == 0), protects sibling-client symlinks, and moves to ~/.gemini/config/archive/skills',
   },
   verbose_skill_desc: {
     zh: '解析 SKILL.md YAML Frontmatter description 字节数（每轮固定拼入 <skills> 系统块）',
@@ -344,7 +344,7 @@ const openSections = new Set<string>(['rule:global-gemini']);
 let ruleTestOutput: CustomRuleTestResult | null = null;
 let draftRule: CustomAdvisorRule = defaultDraftRule();
 
-const app = new App({ name: 'Context Hygiene', version: '1.0.1' }, {});
+const app = new App({ name: 'Context Hygiene', version: '1.1.0' }, {});
 const t = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 
 function resolveEffectiveLang(cfgLocale?: string): Lang {
@@ -555,7 +555,9 @@ function renderRadarHomeTab(s: HygieneSnapshot): string {
     },
     {
       label: autoArmed
-        ? t(`自动休眠 (${s.policy.autoArchiveIdleDays}天)`, `Auto-Sleep (${s.policy.autoArchiveIdleDays}d)`)
+        ? s.policy.autoArchiveIdleDays === 0
+          ? t('每次新聊即净', 'Clean Every Chat')
+          : t(`自动休眠 (${s.policy.autoArchiveIdleDays}天)`, `Auto-Sleep (${s.policy.autoArchiveIdleDays}d)`)
         : t('防复胖待开启', 'Auto-Sleep Off'),
       tone: autoArmed ? 'ok' : m.unpinnedGlobalCount > 0 ? 'warn' : 'ok',
       xPct: 76,
@@ -652,7 +654,10 @@ function renderRadarHomeTab(s: HygieneSnapshot): string {
     });
     findings.push({
       tone: 'ok',
-      title: t(`防复胖守护运行中（闲置满 ${s.policy.autoArchiveIdleDays} 天自动休眠）`, `Auto-sleep active (tidies temporary items unused for ${s.policy.autoArchiveIdleDays}d)`),
+      title:
+        s.policy.autoArchiveIdleDays === 0
+          ? t('严格新对话净化运行中（每次新开对话自动收起临时项，支持单次按需唤醒）', 'Strict new-chat clean active (parks temporary items each chat; recallable on demand)')
+          : t(`防复胖守护运行中（闲置满 ${s.policy.autoArchiveIdleDays} 天自动休眠，支持单次按需唤醒）`, `Auto-sleep active (tidies items unused for ${s.policy.autoArchiveIdleDays}d; recallable on demand)`),
       why: '',
       actionHint: t('细项设置 →', 'Settings →'),
       targetTab: 'advanced',
@@ -669,12 +674,12 @@ function renderRadarHomeTab(s: HygieneSnapshot): string {
 
   const verdictSub = isClean
     ? t(
-        `每次新开聊天仅附带${fmtSizeHuman(m.baselineTargetTokens)}核心配置 · 已收起 ${m.archivedCount + m.workspaceScopedCount} 项随时可恢复`,
-        `Only ${fmtSizeHuman(m.baselineTargetTokens)} of essentials load per chat · ${m.archivedCount + m.workspaceScopedCount} sleeping items ready anytime`
+        `每次新开聊天仅附带${fmtSizeHuman(m.baselineTargetTokens)}核心配置 · 已收起 ${m.archivedCount + m.workspaceScopedCount} 项（聊天中提到即可单次按需唤醒，无需手动开关）`,
+        `Only ${fmtSizeHuman(m.baselineTargetTokens)} of essentials load per chat · ${m.archivedCount + m.workspaceScopedCount} sleeping items recallable on demand without toggling`
       )
     : t(
-        '无需懂底层配置，点击下方主按钮即可一键合并收起闲置项并开启防复胖（不删文件，随时撤回）。',
-        'No manual setup needed — turn off unused extras and auto-guard future chats in one click (no files deleted, undo anytime).'
+        '智能识别近期常用、单项目专用与闲置项：一键分流瘦身并开启防复胖（已收起技能在对话中提到即可单次按需唤醒，随时可撤回）。',
+        'Smart 4-way triage keeps active tools, scopes project-only skills, and puts idle items to sleep (still recallable on demand per turn; Undo anytime).'
       );
 
   const beamColor = isClean ? '#10b981' : '#f59e0b';
@@ -814,7 +819,9 @@ function renderRadarHomeTab(s: HygieneSnapshot): string {
           <div class="vital-label">${t('长期防复胖自动休眠', 'Auto-Sleep Unused Items')}</div>
           <div class="vital-desc">${
             autoArmed
-              ? t(`闲置满 ${s.policy.autoArchiveIdleDays} 天自动收起临时扩展`, `Auto-sleeps items unused for ${s.policy.autoArchiveIdleDays}d`)
+              ? s.policy.autoArchiveIdleDays === 0
+                ? t('每次新开对话自动剥离非标星临时项', 'Strips temporary items on every new chat')
+                : t(`闲置满 ${s.policy.autoArchiveIdleDays} 天自动收起临时扩展`, `Auto-sleeps items unused for ${s.policy.autoArchiveIdleDays}d`)
               : t('防止以后随手装的工具越积越多', 'Warns when idle tools pile up')
           }</div>
         </div>
@@ -949,8 +956,8 @@ function renderExtensionsTab(s: HygieneSnapshot): string {
     <div class="legend-strip">
       <div style="flex:1 1 280px;display:flex;flex-direction:column;gap:6px;">
         <span>${t(
-          '标为「常用」的项会永久保留；「暂时收起」不会删除任何原文件或密钥，随时点一下即可重新开启，也可以指定只在某个项目文件夹内生效。',
-          'Items marked "Pin Essential" stay active everywhere; turned-off items keep their files and keys intact and can be turned back on or scoped to one project anytime.'
+          '标为「常用」的项永久保留；「暂时收起」的技能平时 0 占用，但你在对话里需要用时 AI 可自动按需单次唤醒（无需来回开关），也可指定仅在某项目文件夹内生效。',
+          'Pinned Essentials stay active everywhere; sleeping skills take 0 startup space yet can be recalled on demand by AI for a single turn without flipping switches.'
         )}</span>
         <div class="bar-track">
           <div style="width:${keepPct}%;background:var(--ok);height:100%;"></div>
@@ -1257,7 +1264,7 @@ function renderPromptTab(s: HygieneSnapshot): string {
 // =========================================================================
 function renderAdvancedTab(s: HygieneSnapshot): string {
   const mode = s.policy.sessionNoticeMode || 'monitor';
-  const idleDays = s.policy.autoArchiveIdleDays || 14;
+  const idleDays = s.policy.autoArchiveIdleDays ?? 14;
   const builtinList = s.builtinRules || [];
   const customList = s.customRules || [];
   const curCond = condFromDraft(draftRule);
@@ -1288,14 +1295,16 @@ function renderAdvancedTab(s: HygieneSnapshot): string {
       </div>
       ${
         showTechDetails
-          ? `<div class="tech-strip"><span class="tech-label">${t('技术原理：', 'Technical basis:')}</span><span>SessionStart L0 目录与子清单指纹检查 (~2.5ms, 推理热路径 0 Hook)，超期项通过原子事务移入 ~/.agents/skills-archive 并输出 0-Token user_markdown 通知</span></div>`
+          ? `<div class="tech-strip"><span class="tech-label">${t('技术原理：', 'Technical basis:')}</span><span>SessionStart L0 目录与子清单指纹检查 (~2.5ms, 推理热路径 0 Hook)，超期项通过原子事务移入 ~/.gemini/config/archive/skills 并支持 use_sleeping_skill 按需单次唤醒</span></div>`
           : ''
       }
       <div class="rule-footer">
         <span style="color:var(--fg-secondary);">
           ${
             mode === 'auto'
-              ? t(`当前生效：闲置满 ${idleDays} 天未使用的临时扩展将自动收起休眠（随时可一键撤回）。`, `Active: unpinned items unused for ${idleDays}+ days are automatically put to sleep.`)
+              ? idleDays === 0
+                ? t('当前生效：每次新开对话自动收起非标星临时项（对话中需要时 AI 可单次按需唤醒，随时可撤回）。', 'Active: strips unpinned temporary items on every new chat (still recallable on demand per turn).')
+                : t(`当前生效：闲置满 ${idleDays} 天未使用的临时扩展将自动收起休眠（对话中仍可按需单次唤醒，随时可撤回）。`, `Active: unpinned items unused for ${idleDays}+ days are put to sleep (still recallable on demand).`)
               : mode === 'monitor'
               ? t('当前生效：仅在新开对话且临时扩展偏多时温和提醒，不自动改动开关。', 'Active: shows a gentle non-intrusive notice on new chats without changing settings.')
               : t('已关闭新对话提醒与自动休眠。', 'Startup reminders and auto-sleep are turned off.')
@@ -1303,10 +1312,11 @@ function renderAdvancedTab(s: HygieneSnapshot): string {
         </span>
         <div style="display:flex;gap:10px;align-items:center;">
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--fg-muted);">
-            <span>${t('闲置判定天数', 'Sleep after')}</span>
+            <span>${t('自动收起时机', 'Sleep timing')}</span>
             <select id="sel-auto-days">
+              <option value="0" ${idleDays === 0 ? 'selected' : ''}>${t('每次新开对话即收起临时项', 'Every new chat (strict)')}</option>
               ${[7, 14, 30]
-                .map((d) => `<option value="${d}" ${d === idleDays ? 'selected' : ''}>${t(`${d} 天未用`, `${d} days`)}</option>`)
+                .map((d) => `<option value="${d}" ${d === idleDays ? 'selected' : ''}>${t(`闲置满 ${d} 天未用`, `Unused for ${d} days`)}</option>`)
                 .join('')}
             </select>
           </label>

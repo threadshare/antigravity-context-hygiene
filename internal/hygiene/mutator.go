@@ -218,6 +218,100 @@ func cleanBoundWorkspacesForSkill(paths EnvPaths, txID, skillID string, workspac
 	return nil
 }
 
+// protectExternalAgentSymlinks inspects sibling AI coding clients (~/.claude/skills, ~/.cursor/skills, ~/.codex/skills,
+// ~/.windsurf/skills, ~/.cline/skills) before moving a shared skill out of ~/.agents/skills. If any sibling client
+// holds a symlink pointing to skillPath, it materializes an independent directory copy for that client first so
+// external tools keep working without broken symlinks.
+func protectExternalAgentSymlinks(paths EnvPaths, skillPath string) {
+	if paths.HomeDir == "" || filepath.Clean(filepath.Dir(skillPath)) != filepath.Clean(paths.GlobalSkillsDir) {
+		return
+	}
+	realSkill, err := filepath.EvalSymlinks(skillPath)
+	if err != nil {
+		realSkill = filepath.Clean(skillPath)
+	}
+	siblingRoots := []string{
+		filepath.Join(paths.HomeDir, ".claude", "skills"),
+		filepath.Join(paths.HomeDir, ".cursor", "skills"),
+		filepath.Join(paths.HomeDir, ".codex", "skills"),
+		filepath.Join(paths.HomeDir, ".windsurf", "skills"),
+		filepath.Join(paths.HomeDir, ".cline", "skills"),
+	}
+	for _, root := range siblingRoots {
+		entries, rerr := os.ReadDir(root)
+		if rerr != nil {
+			continue
+		}
+		for _, e := range entries {
+			cand := filepath.Join(root, e.Name())
+			lfi, lerr := os.Lstat(cand)
+			if lerr != nil || (lfi.Mode()&os.ModeSymlink == 0) {
+				continue
+			}
+			target, terr := os.Readlink(cand)
+			if terr != nil {
+				continue
+			}
+			resolved := target
+			if !filepath.IsAbs(resolved) {
+				resolved = filepath.Join(root, resolved)
+			}
+			resolvedClean := filepath.Clean(resolved)
+			resolvedEval, _ := filepath.EvalSymlinks(cand)
+			if resolvedClean != filepath.Clean(skillPath) && resolvedEval != realSkill {
+				continue
+			}
+			tmpCopy := filepath.Join(root, fmt.Sprintf(".hygiene-mat-%d-%s", time.Now().UnixNano(), e.Name()))
+			if err := copyDereferencedDir(realSkill, tmpCopy); err == nil {
+				_ = os.Remove(cand)
+				if merr := os.Rename(tmpCopy, cand); merr != nil {
+					_ = os.RemoveAll(tmpCopy)
+				}
+			} else {
+				_ = os.RemoveAll(tmpCopy)
+			}
+		}
+	}
+}
+
+func copyDereferencedDir(src, dst string) error {
+	fi, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !fi.IsDir() {
+		return copySingleFile(src, dst, fi.Mode().Perm())
+	}
+	if err := os.MkdirAll(dst, fi.Mode().Perm()); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := copyDereferencedDir(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func recordSkillOriginIfGlobal(paths EnvPaths, store *StateStore, a Asset) {
+	parent := filepath.Clean(filepath.Dir(a.Path))
+	if parent == filepath.Clean(paths.GlobalSkillsDir) || parent == filepath.Clean(paths.ConfigSkillsDir) {
+		store.RecordSkillOrigin(a.ID, parent)
+	}
+}
+
+func resolveSkillRestoreDir(paths EnvPaths, store *StateStore, skillID string) string {
+	orig := filepath.Clean(store.GetSkillOrigin(skillID))
+	if orig == filepath.Clean(paths.ConfigSkillsDir) {
+		return paths.ConfigSkillsDir
+	}
+	return paths.GlobalSkillsDir
+}
+
 func archiveOrRestoreOps(paths EnvPaths, store *StateStore, txID string, assetKeys []string, archive bool) ([]TxOperation, []string, int, error) {
 	if len(assetKeys) == 0 {
 		return nil, nil, 0, fmt.Errorf("no assets specified")
@@ -241,6 +335,8 @@ func archiveOrRestoreOps(paths EnvPaths, store *StateStore, txID string, assetKe
 				if a.Scope != ScopeGlobal || !a.Enabled {
 					continue
 				}
+				recordSkillOriginIfGlobal(paths, store, a)
+				protectExternalAgentSymlinks(paths, a.Path)
 				if err := os.MkdirAll(paths.SkillArchiveDir, 0o755); err != nil {
 					return nil, nil, 0, err
 				}
@@ -259,10 +355,11 @@ func archiveOrRestoreOps(paths EnvPaths, store *StateStore, txID string, assetKe
 						return nil, nil, 0, err
 					}
 				}
-				if err := os.MkdirAll(paths.GlobalSkillsDir, 0o755); err != nil {
+				restoreBase := resolveSkillRestoreDir(paths, store, a.ID)
+				if err := os.MkdirAll(restoreBase, 0o755); err != nil {
 					return nil, nil, 0, err
 				}
-				dst := filepath.Join(paths.GlobalSkillsDir, a.ID)
+				dst := filepath.Join(restoreBase, a.ID)
 				if err := moveWithCollisionBackup(paths, txID, a.Path, dst, &ops); err != nil {
 					return nil, nil, 0, err
 				}
@@ -425,22 +522,21 @@ func patchPluginDisabledFlag(manifestPath string, disabled bool) error {
 	return AtomicWriteFile(manifestPath, append(out, '\n'), 0o644)
 }
 
-// ScopeSkillsToWorkspace moves global skills into ~/.agents/skills-archive and registers them cleanly
+// ScopeSkillsToWorkspace moves global skills into ~/.gemini/config/archive/skills and registers them cleanly
 // in <workspace>/.agents/skills.json using Antigravity's native include_only mechanism.
-func ScopeSkillsToWorkspace(paths EnvPaths, store *StateStore, assetKeys []string, workspacePath string, mode string) (*TxRecord, error) {
+func scopeSkillsOps(paths EnvPaths, store *StateStore, txID string, assetKeys []string, workspacePath string, mode string) ([]TxOperation, []string, int, error) {
 	workspacePath = strings.TrimSpace(workspacePath)
 	if workspacePath == "" {
-		return nil, fmt.Errorf("target workspace path is required")
+		return nil, nil, 0, fmt.Errorf("target workspace path is required")
 	}
 	if fi, err := os.Stat(workspacePath); err != nil || !fi.IsDir() {
-		return nil, fmt.Errorf("workspace directory does not exist: %s", workspacePath)
+		return nil, nil, 0, fmt.Errorf("workspace directory does not exist: %s", workspacePath)
 	}
 	store.RecordKnownWorkspace(workspacePath)
 
 	telemetry := CollectTelemetry(paths, "")
 	scan := ScanDiskAssets(paths, store, telemetry.Workspaces)
 
-	txID := newTxID("scope")
 	var ops []TxOperation
 	var skillIDs, names []string
 	savedTok := 0
@@ -454,6 +550,9 @@ func ScopeSkillsToWorkspace(paths EnvPaths, store *StateStore, assetKeys []strin
 		if !ok || a.Kind != KindSkill || a.Builtin {
 			continue
 		}
+		recordSkillOriginIfGlobal(paths, store, a)
+		protectExternalAgentSymlinks(paths, a.Path)
+
 		// If reassigning from an older workspace, clean old workspace bindings first
 		if len(a.BoundWorkspaces) > 0 {
 			var oldWS []string
@@ -464,7 +563,7 @@ func ScopeSkillsToWorkspace(paths EnvPaths, store *StateStore, assetKeys []strin
 			}
 			if len(oldWS) > 0 {
 				if err := cleanBoundWorkspacesForSkill(paths, txID, a.ID, oldWS, backedUpWS, &ops); err != nil {
-					return nil, err
+					return nil, nil, 0, err
 				}
 			}
 		}
@@ -472,16 +571,16 @@ func ScopeSkillsToWorkspace(paths EnvPaths, store *StateStore, assetKeys []strin
 		if mode == "physical" {
 			dst := filepath.Join(workspacePath, ".agents", "skills", a.ID)
 			if err := moveWithCollisionBackup(paths, txID, a.Path, dst, &ops); err != nil {
-				return nil, err
+				return nil, nil, 0, err
 			}
 		} else {
 			if err := os.MkdirAll(paths.SkillArchiveDir, 0o755); err != nil {
-				return nil, err
+				return nil, nil, 0, err
 			}
 			dst := filepath.Join(paths.SkillArchiveDir, a.ID)
 			if filepath.Clean(a.Path) != filepath.Clean(dst) {
 				if err := moveWithCollisionBackup(paths, txID, a.Path, dst, &ops); err != nil {
-					return nil, err
+					return nil, nil, 0, err
 				}
 			}
 			skillIDs = appendUniqueStr(skillIDs, a.ID)
@@ -491,15 +590,15 @@ func ScopeSkillsToWorkspace(paths EnvPaths, store *StateStore, assetKeys []strin
 	}
 
 	if len(names) == 0 {
-		return nil, fmt.Errorf("no eligible skills found to scope")
+		return nil, nil, 0, fmt.Errorf("no eligible skills found to scope")
 	}
 
 	if mode != "physical" && len(skillIDs) > 0 {
 		sjPath := filepath.Join(workspacePath, ".agents", "skills.json")
 		if !backedUpWS[sjPath] {
-			bp, existed, berr := backupFilePreImage(paths, txID, "workspace_skills.json", sjPath)
+			bp, existed, berr := backupFilePreImage(paths, txID, fmt.Sprintf("workspace_skills_%d.json", time.Now().UnixNano()), sjPath)
 			if berr != nil {
-				return nil, berr
+				return nil, nil, 0, berr
 			}
 			ops = append(ops, TxOperation{
 				Op:         "write_file",
@@ -509,12 +608,20 @@ func ScopeSkillsToWorkspace(paths EnvPaths, store *StateStore, assetKeys []strin
 			})
 			backedUpWS[sjPath] = true
 		}
-		if err := mergeWorkspaceSkillsJSON(sjPath, "~/.agents/skills-archive", skillIDs); err != nil {
-			return nil, err
+		if err := mergeWorkspaceSkillsJSON(sjPath, "~/.gemini/config/archive/skills", skillIDs); err != nil {
+			return nil, nil, 0, err
 		}
 	}
+	return ops, names, savedTok, nil
+}
 
-	wsBase := filepath.Base(workspacePath)
+func ScopeSkillsToWorkspace(paths EnvPaths, store *StateStore, assetKeys []string, workspacePath string, mode string) (*TxRecord, error) {
+	txID := newTxID("scope")
+	ops, names, savedTok, err := scopeSkillsOps(paths, store, txID, assetKeys, workspacePath, mode)
+	if err != nil {
+		return nil, err
+	}
+	wsBase := filepath.Base(strings.TrimSpace(workspacePath))
 	rec := TxRecord{
 		TxID:        txID,
 		ActionType:  string(ActionScopeToWorkspace),
@@ -562,6 +669,13 @@ func readWorkspaceSkillsMap(sjPath string) (map[string]any, []wsSkillEntryObj, e
 	return root, entries, nil
 }
 
+func isArchiveRefEntryPath(p string) bool {
+	return p == "~/.gemini/config/archive/skills" ||
+		p == "~/.agents/skills-archive" ||
+		strings.HasSuffix(p, "/archive/skills") ||
+		strings.HasSuffix(p, "/skills-archive")
+}
+
 func mergeWorkspaceSkillsJSON(sjPath, archiveRefPath string, addIDs []string) error {
 	root, entries, err := readWorkspaceSkillsMap(sjPath)
 	if err != nil {
@@ -569,7 +683,7 @@ func mergeWorkspaceSkillsJSON(sjPath, archiveRefPath string, addIDs []string) er
 	}
 	foundIdx := -1
 	for i, e := range entries {
-		if e.Path == archiveRefPath || strings.HasSuffix(e.Path, "/skills-archive") {
+		if e.Path == archiveRefPath || isArchiveRefEntryPath(e.Path) {
 			foundIdx = i
 			break
 		}
@@ -582,6 +696,7 @@ func mergeWorkspaceSkillsJSON(sjPath, archiveRefPath string, addIDs []string) er
 			IncludeOnly: cp,
 		})
 	} else {
+		entries[foundIdx].Path = archiveRefPath
 		cur := entries[foundIdx].IncludeOnly
 		for _, id := range addIDs {
 			cur = appendUniqueStr(cur, id)
@@ -611,7 +726,7 @@ func removeSkillsFromWorkspaceJSON(sjPath string, removeIDs []string) error {
 	}
 	var nextEntries []wsSkillEntryObj
 	for _, e := range entries {
-		if e.Path == "~/.agents/skills-archive" || strings.HasSuffix(e.Path, "/skills-archive") {
+		if isArchiveRefEntryPath(e.Path) {
 			var kept []string
 			for _, id := range e.IncludeOnly {
 				if !rmSet[id] {
@@ -686,6 +801,8 @@ func bundleSkillsOps(paths EnvPaths, store *StateStore, txID string, assetKeys [
 	var names []string
 	savedTok := 0
 	for _, a := range targets {
+		recordSkillOriginIfGlobal(paths, store, a)
+		protectExternalAgentSymlinks(paths, a.Path)
 		if len(a.BoundWorkspaces) > 0 {
 			if err := cleanBoundWorkspacesForSkill(paths, txID, a.ID, a.BoundWorkspaces, backedUpWS, &ops); err != nil {
 				return nil, nil, 0, err
@@ -774,16 +891,17 @@ func UnbundlePlugin(paths EnvPaths, store *StateStore, pluginKey string) (*TxRec
 		})
 	}
 
-	if err := os.MkdirAll(paths.GlobalSkillsDir, 0o755); err != nil {
-		return nil, err
-	}
 	var names []string
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
 		src := filepath.Join(skillsDir, e.Name())
-		dst := filepath.Join(paths.GlobalSkillsDir, e.Name())
+		restoreBase := resolveSkillRestoreDir(paths, store, e.Name())
+		if err := os.MkdirAll(restoreBase, 0o755); err != nil {
+			return nil, err
+		}
+		dst := filepath.Join(restoreBase, e.Name())
 		if err := moveWithCollisionBackup(paths, txID, src, dst, &ops); err != nil {
 			return nil, err
 		}
@@ -925,17 +1043,75 @@ func ApplyTargetActiveSet(paths EnvPaths, store *StateStore, targetActiveKeys ma
 	return &comp, nil
 }
 
-// OneClickSmartClean executes the Radar Hero 1-click smart cleanup:
-// 1. Combines any >=min_group_size prefix skill clusters into sleeping single-switch suites (matching Finding #1),
-// 2. Turns off remaining unpinned global skills/MCPs/bundles to match the user's Essentials allowlist,
-// 3. Arms 14-day automatic idle-extension sleep — all folded into one atomic 1-click-reversible transaction.
+// OneClickSmartClean executes the Radar Hero 4-way intelligent triage:
+// 1. Auto-pins items actively used across multiple projects in the last 14 days so active daily tools are never disrupted,
+// 2. Auto-scopes single-project skills (>=80% usage in one existing workspace) via <workspace>/.agents/skills.json,
+// 3. Combines >=min_group_size idle prefix clusters into sleeping single-switch suites under ~/.gemini/config/archive/bundles,
+// 4. Moves remaining unused items into ~/.gemini/config/archive/skills (still recallable on demand via use_sleeping_skill)
+//    and arms Auto-Sleep Guard — all folded into one atomic 1-click-reversible transaction.
 func OneClickSmartClean(paths EnvPaths, store *StateStore) (*TxRecord, error) {
 	txID := newTxID("smart")
 	var allOps []TxOperation
 	totalSaved := 0
 	bundledGroups := 0
+	scopedItems := 0
+	pinnedItems := 0
 	totalItems := 0
 
+	// Build telemetry-enriched snapshot so triage respects real 14d/30d usage and workspace affinity!
+	snapBefore := BuildSnapshot(paths, store, "")
+	scopeEnabled, scopeParams := store.GetRuleConfigWithDefault("workspace_affinity_scope", true)
+	minSharePct := 80
+	if v, ok := scopeParams["min_share_pct"]; ok && v > 0 {
+		minSharePct = int(v)
+	}
+	minUses30d := 2
+	if v, ok := scopeParams["min_uses_30d"]; ok && v > 0 {
+		minUses30d = int(v)
+	}
+
+	wsToKeys := make(map[string][]string)
+	for _, a := range snapBefore.Assets {
+		if !isActionableUserAsset(a) || !a.Enabled || a.Allowlisted || a.Scope != ScopeGlobal {
+			continue
+		}
+		// 1) Single-project affinity -> scope to that workspace if directory exists
+		if scopeEnabled && a.Kind == KindSkill && a.Uses30d >= minUses30d && a.TopWorkspace != "" && a.TopWorkspacePct >= minSharePct {
+			if fi, err := os.Stat(a.TopWorkspace); err == nil && fi.IsDir() {
+				wsToKeys[a.TopWorkspace] = append(wsToKeys[a.TopWorkspace], a.Key)
+				continue
+			}
+		}
+		// 2) Actively used in the last 14 days across general chats -> protect as Essential!
+		if a.Uses14d > 0 {
+			if err := store.SetAllowlisted(a.Key, true); err == nil {
+				allOps = append(allOps, TxOperation{
+					Op:        "allowlist_restore",
+					AssetKey:  a.Key,
+					WasPinned: false,
+				})
+				pinnedItems++
+			}
+		}
+	}
+
+	var wsList []string
+	for ws := range wsToKeys {
+		wsList = append(wsList, ws)
+	}
+	sort.Strings(wsList)
+	for _, ws := range wsList {
+		ops, names, sv, err := scopeSkillsOps(paths, store, txID, wsToKeys[ws], ws, "archive_ref")
+		if err != nil {
+			return nil, err
+		}
+		allOps = append(allOps, ops...)
+		totalSaved += sv
+		scopedItems += len(names)
+		totalItems += len(names)
+	}
+
+	// 3) Combine remaining idle prefix skill clusters into sleeping single-switch suites
 	bundleEnabled, bundleParams := store.GetRuleConfigWithDefault("prefix_cluster_bundle", true)
 	minGroupSize := 3
 	if v, ok := bundleParams["min_group_size"]; ok && v >= 2 {
@@ -976,7 +1152,7 @@ func OneClickSmartClean(paths EnvPaths, store *StateStore) (*TxRecord, error) {
 		}
 	}
 
-	// Now archive any remaining unpinned actionable items
+	// 4) Move remaining idle unpinned actionable items into sleeping archive
 	allow := store.GetAllowlistMap()
 	scanAfter := ScanDiskAssets(paths, store, nil)
 	var remToArchive []string
@@ -999,7 +1175,7 @@ func OneClickSmartClean(paths EnvPaths, store *StateStore) (*TxRecord, error) {
 	store.SetActiveProfileID("baseline")
 	cur := store.GetPolicy()
 	cur.SessionNoticeMode = "auto"
-	if cur.AutoArchiveIdleDays <= 0 {
+	if cur.AutoArchiveIdleDays < 0 {
 		cur.AutoArchiveIdleDays = 14
 	}
 	if err := store.SavePolicy(cur); err != nil {
@@ -1010,10 +1186,24 @@ func OneClickSmartClean(paths EnvPaths, store *StateStore) (*TxRecord, error) {
 		return nil, nil
 	}
 
-	var sumZh, sumEn string
+	var detailsZh, detailsEn []string
+	if pinnedItems > 0 {
+		detailsZh = append(detailsZh, fmt.Sprintf("自动保留 %d 项近期常用", pinnedItems))
+		detailsEn = append(detailsEn, fmt.Sprintf("pinned %d active", pinnedItems))
+	}
+	if scopedItems > 0 {
+		detailsZh = append(detailsZh, fmt.Sprintf("项目专用 %d 项", scopedItems))
+		detailsEn = append(detailsEn, fmt.Sprintf("scoped %d to project", scopedItems))
+	}
 	if bundledGroups > 0 {
-		sumZh = fmt.Sprintf("一键瘦身整理 %d 项（合并 %d 组套件并收起其余闲置项）", totalItems, bundledGroups)
-		sumEn = fmt.Sprintf("1-Click Clean (%d items: combined %d suite & turned off unused extras)", totalItems, bundledGroups)
+		detailsZh = append(detailsZh, fmt.Sprintf("合并 %d 组套件", bundledGroups))
+		detailsEn = append(detailsEn, fmt.Sprintf("combined %d suite", bundledGroups))
+	}
+
+	var sumZh, sumEn string
+	if len(detailsZh) > 0 {
+		sumZh = fmt.Sprintf("一键智能瘦身整理 %d 项（%s）", totalItems+pinnedItems, strings.Join(detailsZh, "，"))
+		sumEn = fmt.Sprintf("1-Click Smart Triage (%d items: %s)", totalItems+pinnedItems, strings.Join(detailsEn, ", "))
 	} else {
 		sumZh = fmt.Sprintf("一键瘦身收起 %d 个闲置扩展", totalItems)
 		sumEn = fmt.Sprintf("1-Click Clean (turned off %d unused extensions)", totalItems)
@@ -1075,6 +1265,10 @@ func UndoTransaction(paths EnvPaths, store *StateStore, txID string) (*TxRecord,
 				return nil, merr
 			}
 			notifyLanguageServerRefreshMCP(op.MCPServerID)
+		case "allowlist_restore":
+			if op.AssetKey != "" {
+				_ = store.SetAllowlisted(op.AssetKey, op.WasPinned)
+			}
 		}
 	}
 

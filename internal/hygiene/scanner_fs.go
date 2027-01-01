@@ -558,7 +558,7 @@ func ScanDiskAssets(paths EnvPaths, store *StateStore, knownWorkspaces []Workspa
 		}
 	}
 
-	// 2. Archived / Workspace-Scoped Skills (~/.agents/skills-archive)
+	// 2. Archived / Workspace-Scoped Skills (~/.gemini/config/archive/skills)
 	if entries, err := os.ReadDir(paths.SkillArchiveDir); err == nil {
 		for _, e := range entries {
 			if strings.HasPrefix(e.Name(), ".") {
@@ -566,7 +566,7 @@ func ScanDiskAssets(paths EnvPaths, store *StateStore, knownWorkspaces []Workspa
 			}
 			full := filepath.Join(paths.SkillArchiveDir, e.Name())
 			scope := ScopeArchived
-			srcLabel := "~/.agents/skills-archive"
+			srcLabel := "~/.gemini/config/archive/skills"
 			if bound := wsSkillBindings[e.Name()]; len(bound) > 0 && !seenGlobalSkills[e.Name()] {
 				scope = ScopeWorkspace
 				srcLabel = fmt.Sprintf("Scoped (%d projects)", len(bound))
@@ -585,7 +585,7 @@ func ScanDiskAssets(paths EnvPaths, store *StateStore, knownWorkspaces []Workspa
 		}
 	}
 
-	// 3. Installed Plugins (~/.gemini/config/plugins) & Sleeping Context Hygiene Bundles (~/.agents/plugins-archive)
+	// 3. Installed Plugins (~/.gemini/config/plugins) & Sleeping Context Hygiene Bundles (~/.gemini/config/archive/bundles)
 	seenPlugins := make(map[string]bool)
 	for _, pRoot := range []struct {
 		dir      string

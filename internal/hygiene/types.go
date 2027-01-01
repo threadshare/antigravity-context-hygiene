@@ -1,7 +1,7 @@
 package hygiene
 
-// Version is set at compile time via -ldflags or defaults to 1.0.1.
-var Version = "1.0.1"
+// Version is set at compile time via -ldflags or defaults to 1.1.0.
+var Version = "1.1.0"
 
 type AssetKind string
 
@@ -177,13 +177,15 @@ type Profile struct {
 }
 
 type TxOperation struct {
-	Op          string `json:"op"` // "move_path" | "write_file" | "remove_path" | "mcp_restore"
+	Op          string `json:"op"` // "move_path" | "write_file" | "remove_path" | "mcp_restore" | "allowlist_restore"
 	SrcPath     string `json:"srcPath,omitempty"`
 	DstPath     string `json:"dstPath,omitempty"`
 	BackupFile  string `json:"backupFile,omitempty"`
 	Existed     bool   `json:"existed,omitempty"`
 	MCPServerID string `json:"mcpServerId,omitempty"`
 	WasArchived bool   `json:"wasArchived,omitempty"`
+	AssetKey    string `json:"assetKey,omitempty"`
+	WasPinned   bool   `json:"wasPinned,omitempty"`
 }
 
 type TxRecord struct {

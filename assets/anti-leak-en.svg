@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300">
+  <defs>
+    <linearGradient id="ch_safe_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="956" height="296" rx="16" fill="url(#ch_safe_bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Left: Common Context Manager Pitfalls (What Breaks) -->
+  <rect x="24" y="24" width="446" height="252" rx="12" fill="#181219" stroke="#7F1D1D" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#FCA5A5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">Common Extension Manager Pitfalls (What Breaks)</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+    <rect x="44" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="97" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="97" fill="#E2E8F0">Pollutes ~/.agents/ &amp; breaks Claude/Cursor links</text>
+
+    <rect x="44" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="147" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="147" fill="#E2E8F0">Deletes mcp_config.json entries &amp; loses API keys</text>
+
+    <rect x="44" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="197" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="197" fill="#E2E8F0">Touches host config.json or spawns zombie execs</text>
+
+    <rect x="44" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="245" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="245" fill="#E2E8F0">Exposes 15+ management tools into LLM context</text>
+  </g>
+
+  <!-- Right: Context Hygiene 4-Layer Safety & Zero-Leak Guard -->
+  <rect x="490" y="24" width="446" height="252" rx="12" fill="#0F1D1A" stroke="#14532D" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#86EFAC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">Context Hygiene 4-Layer Zero-Loss &amp; Zero-Leak</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+    <rect x="510" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="97" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="97" fill="#E2E8F0">Private ~/.gemini/config/archive + symlink guard</text>
+
+    <rect x="510" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="147" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="147" fill="#E2E8F0">0600 SHA-256 mcp_registry + LIFO entry rollback</text>
+
+    <rect x="510" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="197" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="197" fill="#E2E8F0">0 config.json edits + AST-enforced 0 os/exec</text>
+
+    <rect x="510" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="245" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="245" fill="#E2E8F0">11 UI RPCs hidden (visibility:[&quot;app&quot;]) &lt;10 tok</text>
+  </g>
+</svg>
